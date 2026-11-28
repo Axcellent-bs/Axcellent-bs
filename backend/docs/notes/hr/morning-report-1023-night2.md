@@ -1,5 +1,7 @@
 # hr 두 번째 야간 작업 보고 (추가 17개 업무)
 
+> 작성 시점 기록. 현재는 기록·계획 비교를 아카이브 AI로 옮겼고 온보딩·발령을 뺐으며 인수인계를 접었다. 지금 기능은 `domains/hr/README.md`. (2026-11-28)
+
 브랜치 `feat/hr-impl` (origin 백업, 마지막 커밋 `81ae349`). PR·Slack·`contracts/`·타 팀 폴더 수정 없음.
 첫 번째 보고는 `morning-report-1023.md`.
 

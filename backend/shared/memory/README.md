@@ -28,6 +28,8 @@
 - `card_get`의 요청 가능 목록에는 dashboard-api가 있지만, 부르는 코드는 확인 필요
 
 ### 인사 AI와의 관계 (#304)
+> **현재 상태(2026-11-28 기준)**: 2026-11-16에 결정 기록·이슈 기록이 인사에서 **아카이브 AI**(`domains/archive`, 서비스 `decisions`)로 분리됐다. 아래의 `hr` 저장소·`MemoryClient` 설명은 지금 `archive`에 해당한다. 환경변수 이름 `HR_MEMORY_MODE`(기본 `mock`)는 그대로이고, DB는 `ARCHIVE_DB_PATH`(없으면 `HR_DB_PATH`)다. `card_link`·`card_review`를 요청할 수 있는 쪽은 `hr`·`archive`다. 동작은 `domains/archive/README.md`.
+
 **결정 (2026-11-02, #304):** 사건·결정·사례 카드의 원본 저장소는 **이 memory 서버 하나**다. memory에 REST를 두지 않고, hr는 A2A `card_write`·`card_search`·`card_get`·`card_link`·`card_review`로 맞춘다(전환은 hr 담당). 그 전까지 hr는 자기 SQLite를 그대로 쓰고, 기존 hr SQLite 카드를 옮길지는 전환 때 정한다.
 
 지금 상태:
