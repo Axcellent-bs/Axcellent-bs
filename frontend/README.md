@@ -28,11 +28,12 @@
 | 공지·쿠폰 | AXcellent | `/marketing` |
 | 재무 관리 | AXcellent | `/finance`(장애 사건 재무), `/finance/daily`(평상시 재무 업무) |
 | 데이터 분석 | AXcellent | `/data` |
-| 인수인계 | AXcellent | `/hr` |
-| 결정 기록 | AXcellent | `/ops` |
+| 장애·업무 기록 (아카이브 AI) | AXcellent | `/archive/incidents`(장애 기록: 총괄 AI가 처리한 이슈와 해결 내용, 보기 전용), `/ops`(업무 기록: 회사의 결정, 계획 비교) |
+| 에이전트 평가 (인사 AI) | AXcellent | `/agent-eval` |
+| 조직 변동 (인사 AI) | AXcellent | `/org` |
 | 요청·기획서 | AXcellent | `/planning` |
 | 개발·배포 | AXcellent | `/dev` |
-| 총괄·사건 | AXcellent | `/orchestrator` |
+| 총괄 AI·사건 | AXcellent | `/orchestrator` |
 | 안전규칙 AI (기본 포함, 끌 수 없음) | AXcellent | `/safety` |
 | 기본 포함: AI 대화방·AI 오피스 | AXcellent | `/agents/chat`, `/agents/office` |
 | 시스템 관리: 회사 연결·회원·서버 관리·도구 연결 | AXcellent | `/system/connect`, `/system/members`, `/system/tools` |
@@ -54,11 +55,12 @@
 
 | AI | AXcellent 서비스 | 부르는 서버 (ax-backend) |
 | --- | --- | --- |
-| 총괄 | 총괄·사건 | orchestrator 8000, 판매 서버 관리 읽기 중계(dashboard-api 8020 `/api/dashboard/shop/*`) |
+| 총괄 AI | 총괄 AI·사건 | orchestrator 8000, 판매 서버 관리 읽기 중계(dashboard-api 8020 `/api/dashboard/shop/*`) |
 | 고객지원 AI | 고객 문의 / 클레임·보상 / 리뷰·지식 | dashboard-api 8020 |
 | 재무 AI | 재무 관리 | finance 8105, safety 8001 |
 | 데이터분석 AI | 데이터 분석 | data 8106 |
-| 인사 AI | 인수인계 / 결정 기록 | dashboard-api 8020 |
+| 아카이브 AI | 장애·업무 기록 | decisions 8114, dashboard-api 8020 (장애 기록의 이슈 목록은 총괄 화면과 같은 데이터. AI 대화방 직접 대화는 `/archive-api`) |
+| 인사 AI | 에이전트 평가 / 조직 변동 | dashboard-api 8020, org 8124 (AI 대화방 직접 대화는 `/hr-api`). 인수인계는 화면에서 접었고 백엔드 코드만 남아 있어요 |
 | 마케팅 AI | 공지·쿠폰 | 아직 없음 (화면 안 시연 데이터) |
 | 기획 AI · 개발 AI | 요청·기획서 / 개발·배포 | planning 8101, dashboard-api 8020 |
 

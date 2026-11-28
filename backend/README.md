@@ -8,7 +8,7 @@ AXcellent AI 백엔드. ax-company-hq/ax-backend(dev `04f0e28`, 10/28)를 복사
 | 폴더 | 내용 |
 | --- | --- |
 | `shared/` | 공통: `contracts`(계약), `agent-template`(에이전트 틀·서비스 대응표), `safety`(안전 관문), `memory`(회사 기억), `dashboard-api`(화면 중계), `secret-store`(비밀값 암호화 저장소, 스위치 `AX_SECRET_STORE=env|db`, [README](shared/secret-store/README.md)). 고객사 판매 서버(shop-api)는 캣북스 레포 [`Catbooks-demo/catbooks-demo`](https://github.com/Catbooks-demo/catbooks-demo)로 옮겼다 |
-| `domains/` | 업무 로직. 원래 부서 패키지 그대로(support·hr·marketing·finance·data·planning·infra-dejafix). 직접 띄우지 않고 서비스가 가져다 쓴다 |
+| `domains/` | 업무 로직. 원래 도메인 패키지 그대로(support·hr·marketing·finance·data·planning·infra-dejafix)에, 11/16 인사에서 분리한 아카이브 AI(`archive`: 장애·업무 기록)를 더했다. 직접 띄우지 않고 서비스가 가져다 쓴다 |
 | `services/` | 서비스 에이전트 14개. 각자 카드(`agent-card.json`)·포트·실행 설정을 가진다 |
 | `infra/` | docker compose (`infra/compose.yml`이 `shared/*`·`services/*` compose를 모은다) |
 | `config/` | 회사 설정 폴더 `tenants/<회사>/`(카탈로그·커넥터·조직도, "새 회사를 붙일 때") |
@@ -19,7 +19,7 @@ AXcellent AI 백엔드. ax-company-hq/ax-backend(dev `04f0e28`, 10/28)를 복사
 
 | 서비스 | 화면 | 포트 | 업무 로직 | skill |
 | --- | --- | --- | --- | --- |
-| `orchestrator` | 총괄·사건 | 8000 | services/orchestrator | 1 |
+| `orchestrator` | 총괄 AI·사건 | 8000 | services/orchestrator | 9 |
 | `inquiry` | 고객 문의 | 8102 | domains/support | 17 |
 | `claims` | 클레임·보상 | 8112 | domains/support | 14 |
 | `reviews` | 리뷰·지식 | 8122 | domains/support | 2 |
@@ -27,8 +27,8 @@ AXcellent AI 백엔드. ax-company-hq/ax-backend(dev `04f0e28`, 10/28)를 복사
 | `finance` | 재무 관리 | 8105 | domains/finance | 4 |
 | `data` | 데이터 분석 | 8106 | domains/data | 4 |
 | `handover` | 인수인계 (화면에서 접음: 띄우지 않고 켠 서비스에서도 뺌) | 8104 | domains/hr | 6 |
-| `decisions` | 결정 기록 | 8114 | domains/hr | 5 |
-| `org` | 조직 변동 | 8124 | domains/hr | 5 |
+| `decisions` | 장애·업무 기록 (아카이브 AI) | 8114 | domains/archive | 17 |
+| `org` | 조직 변동·에이전트 평가 (인사 AI) | 8124 | domains/hr | 15 |
 | `planning` | 요청·기획서 | 8101 | domains/planning | 2 |
 | `dev` | 개발·배포 | 8111 | domains/planning | 6 |
 | `incident` | 장애 대응 | 8107 | domains/infra-dejafix | 3 |
@@ -99,7 +99,7 @@ bash scripts/run_all.sh stop
 - 캣북스 쇼핑몰 화면(고객이 보는 곳)은 캣북스 레포의 `frontend/shop-web`이다. 같은 shop-api(8010)에 붙여 띄우면 장애 때 결제 화면에
   "결제 서버에 문제가 있어 결제하지 못했습니다"가 뜬다(띄우는 법은 캣북스 레포 README).
 - 장애 대응 흐름: AI 대화방의 "캣북스에 장애 넣기" → 캣북스 결제가 실제로 실패 → 쇼핑몰 감시가 `shop.degraded`
-  (캣북스 쪽 `SHOP_DEGRADED_SUSTAIN_S`, 시연 값 20초) → Redis → 총괄이 사건을 열고 7개 부서를 실제로 부른다.
+  (캣북스 쪽 `SHOP_DEGRADED_SUSTAIN_S`, 시연 값 20초) → Redis → 총괄이 이슈를 열고 관련 에이전트를 실제로 부른다.
 - **목 스위치는 테스트 전용**: `AGENT_TEMPLATE_MOCK=1`·`<서비스>_MOCK=1`(예: `DATA_MOCK`, `ORCHESTRATOR_MOCK`, `DASHBOARD_MOCK`)과 테스트용 가짜 부서(`services/orchestrator/.../mock/`)는 CI 단위 테스트가 쓴다. 로컬 실행·데모에는 쓰지 않는다. `run_all.sh`는 `.env`에 남아 있어도 끄고, `run_all.sh mock`은 지웠다.
 - dashboard-api의 목 데이터 응답(`routes.py` `mock_only`)도 테스트 전용이다. 실제 모드에서 출처가 없는 응답(지식 조각·후기)은 지어내지 않고 빈 목록이고, 화면은 "준비 중"으로 표시한다.
 

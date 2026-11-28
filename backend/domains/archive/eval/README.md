@@ -1,11 +1,21 @@
-# 인사 AI 검색 평가 (합성 골든 셋)
+# 아카이브 AI 검색 평가 (합성 골든 셋)
 
 카드 검색 방식(Dice, Sparse, Dense, Hybrid)을 같은 문제집으로 비교한다. **평가 데이터는 모두 합성**이다
 (실제 카드 1장 + 합성 카드). 운영 데이터가 아니고 화면에서 쓰지 않는다.
 
+> **현재 상태(2026-11-28 기준)**
+> - 이 폴더의 평가는 인사 AI 안에 있을 때 시작했고, 2026-11-16 분리(#1118)로 `domains/hr/eval`에서 옮겼다.
+>   옛 기록의 hr·인사 표기는 당시 이름이다. `HR_` 환경변수 이름은 지금도 그대로 쓴다.
+> - 지금 코드의 값: 관련 카드 코사인 하한 0.71, 계획 비교 MATCH 0.72, 같은 주제 0.8184, 자동 병합 0.9101.
+>   Dense는 기본 켜짐, LLM 검증(`HR_DENSE_VERIFY`)은 기본 꺼짐이다. 동작 설명은 `../README.md`.
+> - 아래 결과는 각 절을 실행한 때의 기록이다. 달라진 점은 절마다 "현재 상태"로 적었다.
+
 ## 최종 선택
 Dense(임베딩), 카드 620장(골든 120 + 방해 500) 기준. 근거와 한계는 `compare-rules.md`와 아티팩트 참고.
 사전에 정한 규칙의 결과(Sparse)와 최종 선택(Dense)이 다르고, 최종 선택은 사후 판단이다.
+
+> 현재 상태: 운영 코드는 Dense를 쓰고, 임베딩을 쓸 수 없을 때의 대체는 Sparse가 아니라 Dice다. Sparse·Hybrid
+> 코드는 평가 스크립트만 쓴다.
 
 ## 파일
 | 파일 | 내용 |
@@ -24,6 +34,7 @@ Dense(임베딩), 카드 620장(골든 120 + 방해 500) 기준. 근거와 한�
 | `refine-rules.md` | 8-2 Dense 보완: 시험 방법과 채택 기준(결과 전에 정함), 결과, 판정 |
 | `refine_eval.py` | 8-2 변형 V0~V3 평가: `python refine_eval.py <dev\|test\|holdout>` (V3는 Claude 호출) |
 | `make_holdout.py`, `queries_holdout.json` | 8-2 검증용 질의 40개(마지막에 한 번만 평가) |
+| `repeat_eval.py` | 반복 장애 적중 평가(아래 절) |
 | `type-rules.md`, `type_eval.py` | 14-2 이벤트 유형 섞임: 시험 방법과 채택 기준(결과 전에 정함), 평가 스크립트 |
 | `link-rules.md`, `link_pairs.json`, `link_eval.py` | 15번 카드 연결(같은 주제 판단)과 자동 병합: 시험 방법·채택 기준(결과 전에 정함), 합성 결정 문장 쌍, 평가 스크립트 |
 | `link_eval_v2.py` | 15번 개정 2: 결정 문장만 비교하고, 실제 카드처럼 긴 본문 조건에서 새 평가용 토픽 21~30으로 시험 |
@@ -42,6 +53,11 @@ cd backend
 uv run python domains/archive/eval/run_eval.py dice 620
 uv run python domains/archive/eval/compare.py 620
 ```
+
+> 현재 상태: 평가 스크립트는 `results/`의 같은 이름 파일을 덮어쓴다. `run_eval.py`를 부르는
+> `model_compare_search.py`도 `results/<방식>_<카드 수>.json`(예: `dense_620.json`)을 새로 쓰므로, 기록된 결과를
+> 남기려면 먼저 백업한다. `run_eval.py`의 설정 읽기(`load_env`)는 `backend/.env` 값이 프로세스 환경변수보다
+> 우선한다.
 
 > 참고: 평가의 "환불 남용" 유형은 당시 총괄이 받던 재무 이상 환불 신호(`finance:repeat_refund`)다. 재무 AI가 쿠폰·환불
 > 감사를 하지 않게 되어(#393) 총괄은 이제 이 신호를 받지 않는다. 기록된 결과(`results/`)와 맞추려고 평가 데이터는
@@ -69,6 +85,11 @@ uv run python domains/archive/eval/compare.py 620
   비율은 참고 수준이며 운영 성능이 아니다.
 - 총괄이 보내는 글은 제목과 부품뿐이라 유형 구분은 지표 이름(`error_rate_5xx`, `p95_latency_ms`)에 기댄다.
 - 결과: `results/repeat_eval.json`.
+
+> 현재 상태: 총괄이 보내는 질의는 지금 이슈 제목이고 `event_type`을 따로 보낸다. `find_similar_cases`는 하한을
+> 넘는 후보를 같은 유형·해결 기록·처리 방식·유사도 순으로 고른다(#937에서 해결 기록·처리 방식 순서 추가).
+> 그래서 다시 돌리면 위 순위와 다를 수 있다. 총괄이 과거 처리를 다시 하는 유사도 하한은 0.95다(#1664). 이
+> 기준을 지금 조건에서 잰 평가 결과는 `results/`에 없다.
 
 ## 이벤트 유형 섞임 평가 (14-2, `type_eval.py`)
 
@@ -99,6 +120,9 @@ uv run python domains/archive/eval/compare.py 620
 - S2는 카드를 새로 만들지 않고 상위 10개에서 해당 유형의 카드를 빼는 방식이다.
 - 새 지표 코드는 유형을 알 수 없어(None) 비교하지 않는다. 그 경우 이 개선이 작동하지 않는다.
 - 결과: `results/type_eval.json`.
+
+> 현재 상태: C가 코드에 있다(카드의 `event_type`, 응답의 `same_type`, 총괄 추천에서 다른 유형 제외). 그 뒤
+> 정렬에 해결 기록·처리 방식 순서가 더해졌다(#937).
 
 ## 카드 연결과 자동 병합 평가 (15번, `link_eval.py`) — 개정 전(v1, 아래 개정 2 참고)
 
@@ -152,6 +176,9 @@ uv run python domains/archive/eval/compare.py 620
 한계: 합성 문장 120개, 평가용 쌍 32개라 비율은 참고 수준이다. 시연에서 문제가 나온 쌍(토픽 1)은 개발용에 들어 있다.
 자동 병합 기준이 높아져(0.9101) 시연의 "서비스 배포 시간…" 쌍(0.906)은 여전히 사람 승인으로 간다. 기준 근처의 쌍은
 사람이 보는 쪽으로 틀리게 되어 있다. 결과: `results/link_eval_v2.json`.
+
+> 현재 상태: 지금 코드(`cards/link.py`)는 v2다(같은 주제 0.8184, 자동 병합 0.9101). `link_eval.py`(v1)는 코드의
+> `topic_scores`를 부르므로, 지금 다시 돌리면 결정 문장 비교로 점수를 내고 `results/link_eval.json`을 덮어쓴다.
 
 ## 임베딩 모델 비교 (고객지원 제안, #소통 2026-11-27, `model_compare_search.py`/`model_compare_report.py`)
 
@@ -224,3 +251,7 @@ uv run python domains/archive/eval/model_compare_link_report.py gemini-embedding
 기준 10개를 모두 충족했다. 한계와 세부(9번에서 정답 0.724와 오탐 0.733이 겹침, 11번의 대체 장치가 한 번도 작동하지 않음,
 첫 실행이 스크립트 오류로 멈춘 일)는 `org-change-rules.md` 6장에 있다. 표본이 작고 카드가 짧은 합성 문장이라
 운영 성능으로 말할 수 없다.
+
+> 현재 상태: 위 파일들(`org-change-rules.md`, `org_change_cases.json`, `org_change_eval.py`,
+> `results/org_change_eval.json`)은 이 폴더가 아니라 `domains/hr/eval/`에 있다. 9번 근거 카드 검색은 지금
+> 아카이브의 `find_similar_decisions`가 하고, 스크립트의 9번 단계는 분리 뒤 실행되지 않게 막혀 있다(#1989).

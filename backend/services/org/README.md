@@ -18,6 +18,11 @@
 | `describe_org_change` | read |
 | `evaluate_agents` | read |
 | `judge_step_timings` | read |
+| `request_agent_diagnosis` | A |
+
+> 화면 메뉴는 둘이다: 조직 변동(`/org`)과 에이전트 평가(`/agent-eval`, 서버는 따로 없고 이 서비스가 받는다).
+> 휴가 skill 3개는 전용 화면이 없다. 인사 AI 직접 대화(`/api/hr/chat`)도 이 서버가 받는다.
+> 규칙과 알려진 한계는 `domains/hr/README.md`.
 
 - 실행: `uv run --package ax-svc-org uvicorn svc_org.main:app --port 8124`
   (backend/ 에서, 목 모드 `AGENT_TEMPLATE_MOCK=1`)

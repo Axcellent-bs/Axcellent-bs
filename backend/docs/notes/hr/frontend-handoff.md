@@ -1,5 +1,7 @@
 # 인사 화면 프론트엔드 인계 자료
 
+> 작성 시점 기록. 현재는 화면을 AXcellent `frontend/`가 그리고, 인사 화면은 조직 변동(`/org`)과 에이전트 평가(`/agent-eval`)다. 아래 화면 중 온보딩·발령 변경은 기능을 뺐고 인수인계는 접었으며, 후보 카드·감사 기록은 아카이브 AI 쪽이다. API는 `dashboard-api-contract.md`. (2026-11-28)
+
 대상: 화면 담당(ax-frontend `dashboard-web`). 짝 문서: `dashboard-api-contract.md`(API), `dashboard-fixtures/`(응답 샘플).
 시안: hr 개발용 데모(`uv run --package ax-agent-hr python -m hr_agent.demo` → http://localhost:8114, 소스 `agents/hr/src/hr_agent/demo/page.html`). 데모는 개발 전용이고 **디자인이 아니라 흐름·문구·상태의 기준**이다.
 

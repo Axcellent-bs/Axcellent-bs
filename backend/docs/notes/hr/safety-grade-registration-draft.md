@@ -1,5 +1,7 @@
 # hr 안전 등급 신고표 (초안, 태윤에게 보낼 것)
 
+> 작성 시점 기록. 현재는 safety `registry.toml`에 조직 변동·팀 예산·휴가·인수인계 액션이 등록돼 있고 `confirm_handover` 검증자는 개발(dev)이다. 발령·퇴직·온보딩 액션은 쓰지 않는다. 지금 등급은 `operations-guide.md` 4장. (2026-11-28)
+
 > 상태: **초안**. `safety/src/ax_safety/rules/registry.toml`에는 반영하지 않았다(그 파일은 사람이 PR로만 바꾼다).
 > 로컬 초안 브랜치 `draft/hr-safety-registry`(워크트리 `C:/wt/hr-registry-draft`, 푸시·PR 없음)에 같은 내용을 넣어 `uv run pytest safety`(62개)가 통과하는 것까지 확인했다.
 > hr 쪽 목 구현의 등급은 `agents/hr/src/hr_agent/clients/safety.py`의 `HR_ACTIONS`에 같은 값으로 들어 있다.

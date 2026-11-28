@@ -7,7 +7,7 @@
 - 현재(1~2단계)는 목 데이터로 읽기·쓰기 API를 연다. 쓰기는 목 모드에서 메모리 데이터만 바꾼다. 실제 연결 단계에서 승인·지급 계열은 support의 `execute()`를 거치도록 바꾼다.
 ## 2. 실행 방법
 `docker compose -f infra/compose.yml up dashboard-api` / 목 모드: `DASHBOARD_MOCK=1`
-목 모드가 아니면 문의·클레임·보상 큐·KPI 경로는 support를, 인수인계·후보 카드 경로는 hr을 부르고, 후기·집계(`/metrics`)·고객·KB·주문 경로는 `503 UPSTREAM_NOT_CONNECTED`를 돌려준다.
+목 모드가 아니면 문의·클레임·보상 큐·KPI 경로는 support를, 인수인계·조직 변동·에이전트 평가 경로는 hr을, 후보·결정 카드·중복 병합·해결 기록·계획 비교 경로는 아카이브(archive)를 부르고, 후기·집계(`/metrics`)·고객·KB·주문 경로는 `503 UPSTREAM_NOT_CONNECTED`를 돌려준다.
 에이전트 토큰은 `DASHBOARD_API_TOKEN`, support 주소는 `AX_SUPPORT_URL`(기본 `http://support:8102`).
 ## 3. 입출력 계약
 응답은 성공 `{data, meta}`, 실패 `{error: {code, message}}`. 모델은 `schemas.py`이고 OpenAPI는 `contracts/openapi/dashboard-api.json`으로 CI가 내보낸다.
@@ -130,6 +130,18 @@ support 출력은 `claim_mapping.py`에서 화면 모델로 바꾼다 (값을 �
 - 오류: `invalid_input`→400 `INVALID_INPUT`, `nothing_to_settle`→409 `NOTHING_TO_SETTLE`, `period_not_closed`(기간이 아직 끝나지 않은 주)→409 `PERIOD_NOT_CLOSED`, `orders_partial`(판매 서버 주문 일부를 못 읽음)→503 `ORDERS_PARTIAL`, `safety_unavailable`→503 `SAFETY_UNAVAILABLE`(지급 기록 없음). support가 꺼져 있으면 빈 표 대신 503 `SERVICE_DISABLED`(정산할 판매자가 없다고 지어내지 않는다).
 - 목 데이터는 없다. 목 모드에서도 support를 부른다.
 - 감사 기록의 `agent_override`(상담원 승인) 라벨은 화면 표기에 맞춘 이름이다. `claim_stats.agent_overrides`는 자동 판정을 뒤집는 경우만 세는데 지금은 자동 판정을 바꿀 수 없어 항상 0이다.
+
+### 인사·아카이브 경로: 지금 상태 (2026-11-28)
+- 2026-11-16부터 카드 경로는 **아카이브 AI**를 부른다(`archive_client.py`, 받는 서비스 `decisions` 8114). 인사 경로는 `hr_client.py`다. 아래 "인사 탭" 표의 후보 카드·`/hr-activity`·`/plan-checks`도 지금은 아카이브가 받는다.
+- 인수인계는 2026-11-04에 화면에서 접었고 `handover` 서비스를 띄우지 않는다. 꺼져 있는 동안 인수인계 조회는 빈 값, 답변 쓰기는 503이다.
+
+| 경로 (`/api/dashboard` 아래) | 받는 skill |
+| --- | --- |
+| GET `/candidate-cards`, GET `/decision-cards`, POST `/candidate-cards/{card_id}/decision` | 아카이브 `list_candidate_cards`·`list_cards`·`decide_candidate_card` |
+| GET `/duplicate-groups`, POST `/duplicate-groups/{group_id}/decision`, POST `/cards/{card_id}/restore-merge` | 아카이브 `list_duplicate_groups`·`decide_duplicate_group`·`restore_merged_card` |
+| POST `/incidents/{context_id}/resolution`, GET `/hr-activity/{context_id}`, POST `/plan-checks` | 아카이브 `record_resolution`·`get_audit_timeline`·`check_plan` |
+| GET·POST `/org-changes`, POST `/org-changes/basis`·`/parse`·`/{id}/decision`, GET `/org-changes/{id}/description`, POST `/org-roster/complete`, GET `/org-headcount`, POST `/org-budget/{month}/confirm` | 인사 조직 변동 skill (`domains/hr/README.md`). 목 모드는 501 |
+| GET `/agent-evaluation`, GET `/agent-diagnosis-notes` | 인사 `evaluate_agents`, 각 서비스가 받은 총괄 진단 모음 |
 
 ### 인사 탭: 인수인계·후보 카드
 형식은 모두 계약 `ax_contracts.schemas.hr`를 그대로 쓴다. 목 모드(`DASHBOARD_MOCK=1`)는 메모리 데이터로, 아니면 hr 에이전트 skill을 A2A로 부른다(`hr_client.py`, 요청자 `dashboard-api`, `deadline` 30초). hr 화면 계약 문서는 `docs/notes/hr/dashboard-api-contract.md`다.
