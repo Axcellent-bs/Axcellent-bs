@@ -715,15 +715,21 @@ class ListCandidateCardsOutput(AxModel):
 
 
 class ListCardsInput(AxModel):
-    """확정된 결정 카드 목록 조회. `context_id`를 주면 그 사건에서 만든 카드만 돌려준다."""
+    """확정된 결정 카드 목록 조회. `context_id`를 주면 그 이슈에서 만든 카드만 돌려준다.
+
+    `card_id`를 주면 그 카드 한 장만 상태·종류와 관계없이 돌려준다(없으면 빈 목록, 다른 조건은
+    보지 않는다). 인사가 발령 근거로 고른 카드의 지금 상태를 확인할 때 쓴다.
+    """
 
     area: str | None = None
     context_id: str | None = None
     limit: int = Field(default=50, ge=1, le=200)
+    card_id: str | None = Field(default=None, min_length=1, max_length=200)
 
 
 class ListCardsOutput(AxModel):
-    cards: list[Card] = Field(default_factory=list)  # 후보가 아닌 `active` 카드, 최근 순
+    # 후보가 아닌 `active` 카드, 최근 순. `card_id`를 줬으면 그 카드 하나(상태 무관)나 빈 목록
+    cards: list[Card] = Field(default_factory=list)
     collected_at: UtcDatetime
 
 

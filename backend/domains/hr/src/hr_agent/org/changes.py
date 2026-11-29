@@ -28,11 +28,14 @@ from ax_contracts.schemas import (
     SetOrgRosterCompleteInput,
     SetOrgRosterCompleteOutput,
 )
+from hr_agent.clients import archive
+from hr_agent.clients.errors import UpstreamError
 from hr_agent.clients.memory import card_state
 from hr_agent.org import ledger
 from hr_agent.org.roster import EXPECTED_MEMBER_COUNT, org_teams
 from hr_agent.results import (
     completed,
+    failed,
     gate_blocked,
     invalid_input,
     make_evidence,
@@ -104,7 +107,11 @@ async def record_org_change(svc: Services, request: AgentRequest) -> AgentResult
 
     basis_title: str | None = None
     if params.basis_card_id:
-        card = await svc.memory.get_card(params.basis_card_id)
+        try:
+            card = await archive.get_card(svc, request.meta, params.basis_card_id)
+        except UpstreamError:  # 확인하지 못한 카드는 근거로 저장하지 않는다
+            reason = "아카이브 AI에 닿지 못해 근거 카드를 확인하지 못했다"
+            return failed(request, "ARCHIVE_UNAVAILABLE", reason)
         if card is None:
             return refused(request, "UNKNOWN_CARD", "찾을 수 없는 근거 카드예요")
         if card.kind != "decision" or card_state(card) != "active":

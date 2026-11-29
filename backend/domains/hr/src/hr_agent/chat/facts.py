@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections import Counter
 from typing import Any
 
+from hr_agent.clients import archive
 from hr_agent.org import changes, ledger
 from hr_agent.org.roster import org_teams
 from hr_agent.services import Services
@@ -75,12 +76,10 @@ async def collect(svc: Services) -> dict[str, Any]:
         for r in records[-RECENT_CHANGES:]
     ]
     try:
-        cards = await svc.memory.list_cards(states=["active"])
-    except Exception:  # noqa: BLE001 - 기억 서비스가 안 닿으면 카드 없이 답한다
+        cards = await archive.recent_cards(svc, RECENT_CARDS)
+    except Exception:  # noqa: BLE001 - 아카이브(기억 서비스)가 안 닿으면 카드 없이 답한다
         out["recent_cards"] = "결정 기록을 읽지 못했다"
     else:
-        cards = [c for c in cards if not c.candidate]  # 후보는 판정 근거가 아니다
-        cards = sorted(cards, key=lambda c: c.created_at, reverse=True)[:RECENT_CARDS]
         out["recent_cards"] = [
             {"title": _short(c.title), "decision": _short(c.extra.get("decision"))} for c in cards
         ]

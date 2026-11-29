@@ -1,6 +1,6 @@
 """가짜 부서 하네스 (목 모드·테스트 공용).
 
-실제 부서 에이전트 없이 총괄을 끝까지 돌리기 위한 가짜 부서 8곳이다. 모든 값은 지어낸
+실제 에이전트 없이 총괄을 끝까지 돌리기 위한 가짜 에이전트 9곳이다. 모든 값은 지어낸
 목 데이터이며 화면에도 목으로 표시된다. 각 (부서, skill)마다 동작을 스크립트로 지정할 수 있다:
 `ok` `fail` `timeout`(마감 초과) `forbidden`(소관 아님) `hold`(C 등급 보류) `dept_input`,
 그리고 갈림길용 `undetermined`(원인 미확정)·`not_recovered`(복구 확인 실패),
@@ -64,6 +64,8 @@ CARDS: dict[str, list[tuple[str, str, str | None]]] = {
         ("record_support_cost", "read", None),
         ("record_incident_finance", "read", None),
     ],
+    # 의뢰 "팀별 인원 조회"만 부른다
+    "hr": [("team_headcount", "read", None)],
     "archive": [
         ("record_case", "A", None),
         ("get_audit_timeline", "read", None),
@@ -80,6 +82,7 @@ OWNERS = {
     "marketing": "재헌",
     "support": "병환",
     "finance": "태윤",
+    "hr": "준하",
     "archive": "준하",
 }
 
@@ -191,6 +194,13 @@ DEFAULT_OUTPUTS: dict[str, Callable[[AgentRequest], dict[str, Any]]] = {
         post_check_ok=True,
         past_case_id=r.input.get("past_case_id"),
         path="auto",
+    ),
+    "team_headcount": lambda r: _ok(
+        month=r.input.get("month"),
+        rows=[{"team": "목 팀", "headcount": 3}],
+        basis="목 데이터",
+        example=True,
+        collected_at="2026-10-29T06:00:00Z",
     ),
     "record_case": lambda r: _ok(card_id="card_mock01"),
     "find_similar_cases": lambda r: _ok(

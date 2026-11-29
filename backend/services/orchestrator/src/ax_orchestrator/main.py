@@ -52,7 +52,8 @@ from ax_orchestrator.work_requests import MAX_TEXT
 log = logging.getLogger("orchestrator.main")
 
 STATIC = Path(__file__).parent / "static"
-DEPTS = ["infra", "data", "planning", "dev", "marketing", "support", "finance", "archive"]
+# 카드를 모으는 에이전트. 의뢰 일 목록(request_tasks)이 부르는 에이전트가 빠지면 `no_agent`가 된다
+DEPTS = ["infra", "data", "planning", "dev", "marketing", "support", "finance", "hr", "archive"]
 
 
 class DemoRequest(BaseModel):

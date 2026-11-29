@@ -60,10 +60,19 @@ async def list_candidate_cards(svc: Services, request: AgentRequest) -> AgentRes
 
 
 async def list_cards(svc: Services, request: AgentRequest) -> AgentResult:
-    """후보가 아닌 확정 카드를 최근 순으로 돌려준다. 사건 번호를 주면 그 사건에서 만든 카드만."""
+    """후보가 아닌 확정 카드를 최근 순으로 돌려준다. 이슈 번호를 주면 그 이슈에서 만든 카드만.
+
+    카드 번호(`card_id`)를 주면 그 카드 한 장을 상태·종류와 관계없이 돌려준다.
+    """
     params = _parse_input(ListCardsInput, request)
     if isinstance(params, AgentResult):
         return params
+    if params.card_id is not None:
+        card = await svc.memory.get_card(params.card_id)
+        one = [] if card is None else [card]
+        output = ListCardsOutput(cards=one, collected_at=svc.clock())
+        summary = f"카드 {params.card_id} 조회" if one else f"카드 {params.card_id} 없음"
+        return _done(svc, request, output, summary, [params.card_id])
     found = await svc.memory.list_cards(area=params.area, states=["active"])
     cards = [
         c

@@ -91,9 +91,9 @@ Agent Card: `agent-card.json`(skill 21개, `/.well-known/agent-card.json`으로 
 - 열람: 연 사람은 원문 전부. 단톡방(`room_id`)에서 만든 대화는 누구나 원문을 읽는다. 그 밖의 남의 대화는 `messages: []`와 `summary`만 준다(`restricted: true`). 이어 쓰기·숨기기는 본인만 한다. 로그인 세션 토큰은 계정 이름으로 구분하고, 공용 토큰으로 보내면 모두 같은 사람이라 막히지 않는다.
 - 한두 줄 요약(`summary`)은 답을 만들 때 같은 LLM 호출에서 함께 받아 매번 갱신한다.
 - 조회와 설명만 한다. 대화 때문에 생기는 일이 없어 `task_id`는 항상 null이다.
-- 답에 쓰는 사실은 코드가 모은다(`chat/facts.py`: 명부 등록 상태, 초안 수, 이번 달·다음 달 팀 인원, 최근 확정 발령, 최근 결정 카드의 제목·결정). 직원 이름·번호는 넣지 않는다. 사실과 대화 글은 LLM의 데이터 블록으로만 들어간다.
+- 답에 쓰는 사실은 코드가 모은다(`chat/facts.py`: 명부 등록 상태, 초안 수, 이번 달·다음 달 팀 인원, 최근 확정 발령, 최근 결정 카드의 제목·결정). 최근 결정 카드는 아카이브 `list_cards`로 읽고, 못 읽으면 못 읽었다고 사실에 적는다. 직원 이름·번호는 넣지 않는다. 사실과 대화 글은 LLM의 데이터 블록으로만 들어간다.
 - LLM은 회사 AI 키가 있으면 그 값, 없으면 `HR_LLM_*`·`LLM_*`. 설정이 없으면 409 `LLM_NOT_CONFIGURED`. 저장은 hr SQLite의 `hr_chat_threads`.
-- 한계: LLM이 쓴 문장 속 숫자를 코드가 다시 검증하지는 않는다. 최근 결정 카드는 아카이브가 아니라 인사 저장소에서 읽는다(10장).
+- 한계: LLM이 쓴 문장 속 숫자를 코드가 다시 검증하지는 않는다.
 
 ## 7. 조직 변동 (`org/`)
 화면은 `/org`(조직 변동). 순서는 처음 직원 등록 → 확정 → "전 직원 등록 완료" → 발령 입력·확정 → 팀 예산 확정이다.
@@ -102,7 +102,7 @@ Agent Card: `agent-card.json`(skill 21개, `/.well-known/agent-card.json`으로 
 - `team_headcount`: 확정 기록이 없으면 예시 명부(조직도 `members`, 캣북스만. 다른 회사는 0명)로 세고 `example: true`. 확정 기록이 있어도 등록 완료 전이면 `example: true`. 기록이 시작되기 전 달이나 조직도를 못 읽으면 0명으로 채우지 않고 실패한다.
 - 전체 직원 수는 `HR_EXPECTED_MEMBERS`(없으면 6).
 - 팀 예산 = 그달 1일 팀 인원 × 인당 월 단가(재무 설정). 확정할 때 보던 값(`signature`)이 바뀌었거나, 인원을 못 받았거나, 예시 인원이면 재무가 기록하지 않는다(`STALE`·`TEAM_HEADCOUNT_UNAVAILABLE`·`EXAMPLE_HEADCOUNT`).
-- 근거 카드: 아카이브가 확정된 업무 결정 카드에서 찾는다(임베딩 코사인, 하한 기본 0.71. 임베딩을 못 쓰면 글자 겹침). 사람이 고른 카드만 `basis_card_id`로 저장한다.
+- 근거 카드: 아카이브가 확정된 업무 결정 카드에서 찾는다(임베딩 코사인, 하한 기본 0.71. 임베딩을 못 쓰면 글자 겹침). 사람이 고른 카드만 `basis_card_id`로 저장한다. 저장할 때 아카이브 `list_cards`(`card_id`)로 그 카드를 확인한다. 없으면 `UNKNOWN_CARD`, 확정된 업무 결정 카드가 아니면 `NOT_BASIS_CARD`, 아카이브에 닿지 않으면 저장하지 않고 `ARCHIVE_UNAVAILABLE`로 실패한다.
 - LLM 두 기능: 문장 나누기는 팀·직원 번호·날짜·현재 소속을 코드가 다시 검사해 경고한다. 설명문은 코드 값에 없는 숫자가 있거나 금액을 말하면 고정 문장으로 바꾼다.
 - 평가: `eval/org-change-rules.md`(합성 데이터, 사람 확인 전).
 
@@ -123,7 +123,6 @@ Agent Card: `agent-card.json`(skill 21개, `/.well-known/agent-card.json`으로 
 
 ## 10. 알려진 한계 (2026-11-28 확인)
 - 목 모드가 아니면 명부의 직원·담당·교대를 넣는 곳이 없다(영역만 조직도에서 넣는다). 새 저장소에서는 `get_roster`·`get_presence`가 비고 `record_leave`는 `UNKNOWN_MEMBER`다. 조직 변동의 확정 기록과는 이어지지 않는다.
-- `record_org_change`의 근거 카드 확인과 직접 대화의 최근 결정은 인사 저장소를 읽는다. 아카이브가 별도 파일(`ARCHIVE_DB_PATH`, `run_all.sh`는 `.data/archive.db`가 있으면 지정)을 쓰면, 아카이브에만 있는 카드를 근거로 골라 저장할 때 `UNKNOWN_CARD`가 된다(목 모드의 임시 파일 두 개로 확인).
 - `get_roster`·`list_handovers`·`list_open_questions`는 `handover` 서비스에만 있어, 접힌 동안에는 꺼진 서비스로 처리된다(dashboard-api 조회는 빈 값).
 - 평가 기준 시간은 로컬 기록으로 잡은 임시값이다. 에이전트 안에서 외부를 기다린 시간도 일한 시간에 들어간다.
 - 총괄에 나중에 생긴 단계 `past_fix`·`compensation_sns_draft`·`apology_sns_draft`는 평가하지 않는다.
