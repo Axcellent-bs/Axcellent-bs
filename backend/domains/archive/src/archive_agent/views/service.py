@@ -60,7 +60,7 @@ async def list_candidate_cards(svc: Services, request: AgentRequest) -> AgentRes
 
 
 async def list_cards(svc: Services, request: AgentRequest) -> AgentResult:
-    """후보가 아닌 확정 카드를 최근 순으로 돌려준다. 사건 번호를 주면 그 사건에서 만든 카드만.
+    """후보가 아닌 확정 카드를 최근 순으로 돌려준다. 이슈 번호를 주면 그 이슈에서 만든 카드만.
 
     카드 번호(`card_id`)를 주면 그 카드 한 장을 상태·종류와 관계없이 돌려준다.
     """

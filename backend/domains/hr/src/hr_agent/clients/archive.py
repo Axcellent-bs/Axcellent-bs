@@ -27,7 +27,7 @@ from hr_agent.services import Services
 CALL_TIMEOUT_SECONDS = 15
 TARGET = "archive"
 SKILL = "list_cards"
-CHAT_CONTEXT_ID = "ctx_hr_chat"  # 직접 대화처럼 처리 중인 skill 요청이 없을 때의 사건 번호
+CHAT_CONTEXT_ID = "ctx_hr_chat"  # 직접 대화처럼 처리 중인 skill 요청이 없을 때의 이슈 번호
 
 
 async def get_card(svc: Services, meta: RequestMeta, card_id: str) -> Card | None:
