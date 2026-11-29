@@ -25,7 +25,7 @@
 | `check_plan` | 읽기 | dashboard-api, orchestrator, planning | 새 계획이 과거 기각된 안과 겹치는지 |
 | `record_resolution` | A | orchestrator, infra, dashboard-api | 이슈 카드에 해결 내용 기록 |
 | `record_event_times` | A | orchestrator | 이슈 카드에 감지·복구 시각과 단계 시간·판정 기록 |
-| `list_cards` | 읽기 | dashboard-api, orchestrator, hr | 확정 카드 목록 |
+| `list_cards` | 읽기 | dashboard-api, orchestrator, hr | 확정 카드 목록. `card_id`를 주면 그 카드 한 장(상태 무관, 인사의 발령 근거 확인) |
 | `list_candidate_cards` | 읽기 | dashboard-api, orchestrator | 사람 확인을 기다리는 후보 카드 |
 | `decide_candidate_card` | A | dashboard-api, orchestrator | 후보 카드 승인·폐기 |
 | `list_duplicate_groups` | 읽기 | dashboard-api | 사람 승인을 기다리는 중복 묶음과 병합된 카드 |
@@ -124,8 +124,6 @@
 ## 알려진 한계
 
 - LLM 판정 `changed`나 Dice 대체로 대체된 카드는 병합 기록이 없어 `restore_merged_card`로 되돌릴 수 없다.
-- 인사의 `record_org_change`는 근거 카드를 인사 저장소에서 확인한다. 아카이브가 별도 `archive.db`를 쓰면, 아카이브에만 있는
-  카드를 발령 근거로 고를 때 `UNKNOWN_CARD`가 된다(`domains/hr/README.md` 10장, 목 모드 임시 파일로 확인).
 - `record_case`는 `fraud` 카드를 만들지 않고, 레포의 실행 코드에서 이 카드를 만드는 경로를 찾지 못했다.
   그런 카드가 없으면 `find_similar_fraud_cards`는 빈 목록이다.
 - `answer_planning_question`은 보낸 요청의 기록을 남기는 코드가 없어 지금은 `unknown`만 답한다.

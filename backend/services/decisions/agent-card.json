@@ -58,7 +58,7 @@
     },
     {
       "id": "list_cards",
-      "description": "확정된(후보가 아닌) 결정 카드를 최근 순으로 조회한다. 사건 번호를 주면 그 사건에서 만든 카드만 돌려준다.",
+      "description": "확정된(후보가 아닌) 결정 카드를 최근 순으로 조회한다. 사건 번호를 주면 그 사건에서 만든 카드만 돌려준다. 카드 번호를 주면 그 카드 한 장을 상태와 관계없이 돌려준다.",
       "input_schema": "shared/contracts/src/ax_contracts/schemas/hr.py#ListCardsInput",
       "output_schema": "shared/contracts/src/ax_contracts/schemas/hr.py#ListCardsOutput",
       "grade": "read",

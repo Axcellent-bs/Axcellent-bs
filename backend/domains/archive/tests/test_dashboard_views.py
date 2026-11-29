@@ -153,6 +153,23 @@ def test_list_cards_filters_by_incident_and_area_and_limit(svc, client) -> None:
     assert len(one.cards) == 1
 
 
+def test_list_cards_by_card_id_returns_that_one_card_whatever_its_state(svc, client) -> None:
+    confirmed_card(client, "ctx_old_0001")
+    cand = candidate_card(client)  # 후보는 목록에는 없지만 번호로 물으면 지금 상태를 알려 준다
+
+    def ask(card_id: str, **extra) -> list:
+        res = post(client, "list_cards", {"card_id": card_id, **extra}, token="mock:hr")
+        assert res["outcome"] == "listed", res
+        return ListCardsOutput.model_validate(res["output"]).cards
+
+    assert [(c.card_id, card_state(c)) for c in ask(cand, area="search", limit=1)] == [
+        (cand, "candidate")
+    ]
+    post(client, "decide_candidate_card", {"card_id": cand, "decision": "reject"}, "d")
+    assert [card_state(c) for c in ask(cand)] == ["retired"]
+    assert ask("card_none") == []
+
+
 def test_list_cards_rejects_a_bad_limit(svc, client) -> None:
     res = post(client, "list_cards", {"limit": 0})
     assert res["status"] == "rejected" and res["outcome"] == "INVALID_INPUT"
