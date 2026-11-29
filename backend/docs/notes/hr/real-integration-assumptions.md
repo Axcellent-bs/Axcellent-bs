@@ -4,6 +4,8 @@
 | 상대 | skill | 언제 | 실패하면 |
 |---|---|---|---|
 | 아카이브(`archive`) | `find_similar_decisions` | 발령 근거 후보 찾기 | `failed` / `ARCHIVE_UNAVAILABLE`·`ARCHIVE_BAD_RESPONSE`(후보를 지어내지 않는다) |
+| 아카이브 | `list_cards`(`card_id`) | `record_org_change`의 근거 카드 확인(목 모드는 hr 저장소를 읽는다) | `failed` / `ARCHIVE_UNAVAILABLE`(저장하지 않는다) |
+| 아카이브 | `list_cards`(최근 카드) | 직접 대화의 최근 결정(목 모드는 hr 저장소를 읽는다) | 사실에 못 읽었다고 적는다 |
 | 아카이브 | `list_cards`(최근 200장) | 평가 집계·반복 확인(목 모드는 hr 저장소를 읽는다) | `failed` / `UPSTREAM_UNAVAILABLE` |
 | 재무(`finance`) | `record_team_budget` | 팀 예산 확정 | 재무의 거절 이유를 그대로, 그 밖은 `FINANCE_UNAVAILABLE`·`FINANCE_BAD_RESPONSE` |
 | 총괄(`orchestrator`) | `diagnose_agent_issue` | 같은 단계의 확인 필요가 반복될 때(목 모드는 보내지 않는다) | 결과에 `failed`로 남기고, 다음 판정 때 같은 조건이면 다시 보낸다 |
@@ -28,7 +30,7 @@
 ### 카드 (memory)
 - REST 경로와 `{"data": ...}` 봉투는 hr이 정한 가정이다: `POST /api/memory/cards`, `GET /api/memory/cards/{id}`, `GET /api/memory/cards`, `GET /api/memory/cards/search`, `PATCH .../status`, `PATCH .../candidate`.
 - 지금 memory 서버에는 이 REST 경로가 없다(`shared/memory/README.md`). 그래서 `http` 모드는 쓸 수 없다.
-- 기본(`mock`)에서 hr은 자기 SQLite의 카드를 읽는다. 결정 카드를 쌓는 곳은 아카이브라, 아카이브가 별도 파일을 쓰면 근거 카드 확인·직접 대화의 최근 결정에 새 카드가 보이지 않는다(`domains/hr/README.md` 10장).
+- 근거 카드 확인과 직접 대화의 최근 결정은 이 설정과 상관없이 목 모드가 아니면 아카이브를 A2A로 부른다(`clients/archive.py`, 1장).
 
 ## 3. 오류 처리 규칙
 - 다른 서비스 오류는 지어내지 않고 실패로 답한다. 메시지에는 서비스 이름 수준만 싣는다.

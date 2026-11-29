@@ -63,8 +63,8 @@
 | 증상 | 원인 | 조치 |
 |---|---|---|
 | `failed` / `UPSTREAM_UNAVAILABLE` | 평가가 아카이브 카드를 못 읽음, memory·개발 연결 문제 | 해당 서비스 확인 후 다시 요청 |
-| `ARCHIVE_UNAVAILABLE`·`ARCHIVE_BAD_RESPONSE` | 발령 근거 찾기에서 아카이브 응답 없음·형식 오류 | `decisions`(8114) 확인 |
-| `UNKNOWN_CARD`·`NOT_BASIS_CARD` | 근거 카드가 인사 저장소에 없거나 확정된 업무 결정 카드가 아님 | 근거 없이 저장할 수 있다. 아카이브가 별도 파일이면 README 10장의 한계 |
+| `ARCHIVE_UNAVAILABLE`·`ARCHIVE_BAD_RESPONSE` | 발령 근거 찾기나 근거 카드 확인(`record_org_change`)에서 아카이브 응답 없음·형식 오류 | `decisions`(8114) 확인 |
+| `UNKNOWN_CARD`·`NOT_BASIS_CARD` | 근거 카드가 아카이브에 없거나 확정된 업무 결정 카드가 아님 | 근거 없이 저장할 수 있다 |
 | `UNKNOWN_TEAM`·`NO_ORG_ROSTER` | 조직도에 없는 팀, 조직도를 못 읽음 | `AX_ORG_CONFIG` 확인 |
 | `LEDGER_CONFLICT`·`NOT_DRAFT` | 앞선 확정 기록과 맞지 않음, 이미 처리한 초안 | 기록 순서와 상태 확인 |
 | `ROSTER_COUNT_MISMATCH` | 확정 직원 수가 전체 직원 수와 다름 | 모두 확정했는지, `HR_EXPECTED_MEMBERS` 확인 |
