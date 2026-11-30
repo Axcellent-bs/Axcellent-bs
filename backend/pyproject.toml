@@ -45,4 +45,5 @@ testpaths = [
 asyncio_default_fixture_loop_scope = "function"
 markers = [
     "eval: data 정확도 평가를 실제로 돌리는 느린 테스트 (CI data-eval job에서만 돈다)",
+    "no_company_http: 회사를 밝히지 않은 시험 HTTP 호출을 캣북스로 바꾸지 않는다(회사 모르는 길 시험)",
 ]

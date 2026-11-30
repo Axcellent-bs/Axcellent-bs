@@ -183,7 +183,7 @@ def kenv(env: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
 
 def _record(env: dict[str, Any], scenes: list[dict[str, Any]], kind: str = "virtual_human",
             company: str = "catbooks") -> str:  # fmt: skip
-    with company_scope.using(company):
+    with company_scope.using(company or company_scope.CATBOOKS):
         store = cr.store()
         sheet = M.SHEET | {"kind": kind, "consistency_en": "a young woman"}
         rid = store.add_sheet(sheet, None, None)

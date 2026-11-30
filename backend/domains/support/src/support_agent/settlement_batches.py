@@ -137,7 +137,7 @@ def _company_path(cid: str) -> Path | None:
 
 def store() -> BatchStore:
     """지금 요청 회사의 정산 묶음. 요청 밖이면 캣북스."""
-    cid = company_scope.scope_id(company_scope.active())
+    cid = company_scope.request_company()
     if cid == company_scope.CATBOOKS:
         return STORE
     found = _COMPANY_STORES.get(cid)

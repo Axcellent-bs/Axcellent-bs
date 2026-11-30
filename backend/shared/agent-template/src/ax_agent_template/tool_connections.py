@@ -387,7 +387,7 @@ def dejafix_company(company: str | None = None) -> str:
     from ax_agent_template.companies import canonical_company_id
 
     cid = canonical_company_id((company or company_scope.active() or "").strip())
-    if not cid:
+    if not cid or company_scope.is_nobody(cid):
         raise DejafixNoCompany("DejaFix를 부를 회사가 정해지지 않았다")
     return cid
 

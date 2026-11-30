@@ -304,7 +304,7 @@ async def checklist_view(books: Any, d: Any = None, today: Any = None) -> dict[s
 def _company() -> str:
     """마감 알림 기록·받은 요청의 회사. 캣북스(요청 밖 포함)는 예전 값 그대로(`TENANT_ID_DEFAULT`):
     이미 올린 알림 열쇠가 바뀌어 같은 알림을 다시 올리지 않게 한다. 다른 회사는 그 회사 id."""
-    cid = company_scope.scope_id(company_scope.active())
+    cid = company_scope.request_company()
     return TENANT_ID_DEFAULT if cid == company_scope.CATBOOKS else cid
 
 

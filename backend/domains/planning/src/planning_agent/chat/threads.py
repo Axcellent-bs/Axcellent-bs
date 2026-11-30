@@ -80,7 +80,7 @@ class ChatStore:
     @staticmethod
     def _company() -> str:
         """요청 회사. 회사가 안 걸린 요청(캣북스 세션·공용 토큰)은 캣북스."""
-        return request_scope.scope_id(request_scope.active())
+        return request_scope.request_company()
 
     def _mine(self, everywhere: bool = False) -> tuple[str, tuple[str, ...]]:
         """요청 회사의 대화만 보는 조건 (11/24 회사 격리: 다른 회사에 같은 이름이 있어도 안 섞이게).

@@ -432,7 +432,7 @@ _STORES: dict[str, OrderStore] = {}
 
 def company() -> str:
     """지금 요청의 회사(정식 id). 요청 밖(서버를 켤 때 등)이면 캣북스."""
-    return company_scope.scope_id(company_scope.active())
+    return company_scope.request_company()
 
 
 def order_store(company_id: str | None = None) -> OrderStore:

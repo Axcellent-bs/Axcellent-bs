@@ -57,12 +57,14 @@ def seen(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> _Seen:
     return got
 
 
+@pytest.mark.no_company_http  # 명령은 서버 밖(범위 없음)에서 돈다
 def test_catbooks_is_unchanged(seen: _Seen) -> None:
     for argv in ([], ["--tenant", "shop-demo"], ["--tenant", "catbooks"]):
         assert cli.main(["--verify-days", "3", *argv]) == 0
-    assert seen.calls == [("shop-demo", None, "catbooks")] * 3
+    assert seen.calls == [("shop-demo", "catbooks", "catbooks")] * 3
 
 
+@pytest.mark.no_company_http  # 명령은 서버 밖(범위 없음)에서 돈다
 def test_other_company_uses_its_own_catalog_and_tenant(seen: _Seen) -> None:
     assert cli.main(["--verify-days", "3", "--tenant", NUBI]) == 0
     assert cli.main(["--verify-days", "3", "--tenant", "c-cf2f0d"]) == 0
@@ -77,6 +79,7 @@ def test_bad_company_id_is_refused(seen: _Seen, capsys: pytest.CaptureFixture[st
     assert "회사 id 모양이 아니에요" in capsys.readouterr().out
 
 
+@pytest.mark.no_company_http  # 명령은 서버 밖(범위 없음)에서 돈다
 def test_all_walks_every_connected_company_and_survives_one_failure(
     seen: _Seen, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -90,7 +93,7 @@ def test_all_walks_every_connected_company_and_survives_one_failure(
 
     monkeypatch.setattr(cli, "_verify", flaky)
     assert cli.main(["--verify-days", "3", "--all"]) == 1
-    assert seen.calls == [("shop-demo", None, "catbooks"), (STUDY, STUDY, "studyon")]
+    assert seen.calls == [("shop-demo", "catbooks", "catbooks"), (STUDY, STUDY, "studyon")]
     out = capsys.readouterr().out
     assert "== 캣북스 (shop-demo) ==" in out
     assert f"({NUBI}) 실패" in out and f"({STUDY}) ==" in out

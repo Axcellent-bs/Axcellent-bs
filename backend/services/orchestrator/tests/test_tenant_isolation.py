@@ -75,16 +75,17 @@ def _ids(company: str | None) -> set[str]:
 async def test_each_company_has_its_own_manager_and_incident_list() -> None:
     a = await _open("nubitour", "evt_a1")
     b = await _open("studyon", "evt_b1")
-    c = await _open(None, "evt_c1")  # 요청 밖 = 캣북스
+    c = await _open("catbooks", "evt_c1")
     assert _ids("nubitour") == {a} and _ids("studyon") == {b}
-    assert _ids(None) == {c} == _ids("catbooks") == _ids("shop-demo")
+    assert _ids("catbooks") == {c} == _ids("shop-demo")
+    assert _ids(None) == set()  # 11/30: 회사를 모르면 캣북스 기록도 안 보인다
     assert len({id(m) for m in state.managers.values()}) == 3
 
 
 @pytest.mark.asyncio
 async def test_saved_records_stay_in_each_companys_rows_after_a_restart() -> None:
     a = await _open("nubitour", "evt_a1")
-    c = await _open(None, "evt_c1")
+    c = await _open("catbooks", "evt_c1")
     # 다시 켠 것처럼 메모리 상태를 비우고, 저장 파일에서 회사마다 매니저를 미리 만든다
     for store in state.stores.values():
         store.close()
@@ -92,7 +93,7 @@ async def test_saved_records_stay_in_each_companys_rows_after_a_restart() -> Non
     state.stores.clear()
     await state.build()  # 기본 회사
     assert set(await state.prepare_companies()) == {"catbooks", "nubitour"}
-    assert _ids("nubitour") == {a} and _ids(None) == {c}
+    assert _ids("nubitour") == {a} and _ids("catbooks") == {c} and _ids(None) == set()
 
 
 @pytest.mark.asyncio
@@ -136,10 +137,11 @@ def _session(company: str | None) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
+@pytest.mark.no_company_http
 @pytest.mark.asyncio
 async def test_screen_reads_follow_the_login_session_company() -> None:
     mine = await _open("nubitour", "evt_a1")
-    cat = await _open(None, "evt_c1")
+    cat = await _open("catbooks", "evt_c1")
     client = TestClient(app)
 
     def listed(headers: dict[str, str]) -> set[str]:
@@ -150,17 +152,18 @@ async def test_screen_reads_follow_the_login_session_company() -> None:
 
     assert listed(_session("nubitour")) == {mine}
     assert listed(_session("catbooks")) == {cat}
-    assert listed({}) == {cat}  # 토큰 없는 읽기는 기본 회사(지금까지와 같다)
+    assert listed({}) == set()  # 11/30: 토큰 없는 읽기는 회사 없음 — 아무것도 안 보인다
     assert client.get(f"/api/incidents/{mine}", headers=_session("catbooks")).status_code == 404
     assert client.get(f"/api/incidents/{mine}", headers=_session("nubitour")).status_code == 200
 
 
+@pytest.mark.no_company_http
 @pytest.mark.asyncio
 async def test_shared_token_with_session_header_reads_that_company() -> None:
     """같은 출처 nginx는 읽기의 Authorization을 공용 토큰으로 바꿔 붙인다(11/25 실서버).
-    화면이 같이 싣는 X-AX-Session으로 회사를 고른다. 위조된 머리는 무시(기본 회사)."""
+    화면이 같이 싣는 X-AX-Session으로 회사를 고른다. 위조된 머리는 무시(회사 없음, 11/30)."""
     mine = await _open("nubitour", "evt_h1")
-    cat = await _open(None, "evt_h2")
+    await _open("catbooks", "evt_h2")  # 캣북스 기록은 있지만 회사 모르는 읽기엔 안 보인다
     client = TestClient(app)
     nubi = _session("nubitour")["Authorization"].removeprefix("Bearer ")
 
@@ -174,10 +177,11 @@ async def test_shared_token_with_session_header_reads_that_company() -> None:
     assert listed({**shared, "X-AX-Session": nubi}) == {mine}
     prefix, body, sig = nubi.split(".")
     forged = f"{prefix}.{body}.{'A' * len(sig)}"
-    assert listed({**shared, "X-AX-Session": forged}) == {cat}
-    assert listed(shared) == {cat}  # 머리 없음: 예전 그대로
+    assert listed({**shared, "X-AX-Session": forged}) == set()  # 11/30: 캣북스로 안 떨어짐
+    assert listed(shared) == set()  # 머리 없음: 회사 없음
 
 
+@pytest.mark.no_company_http
 @pytest.mark.asyncio
 async def test_agent_token_reads_the_company_it_names(monkeypatch: pytest.MonkeyPatch) -> None:
     """다른 AI(재무 장애 비용·인프라 대화)는 에이전트 토큰 + `X-AX-Company`로 그 회사 사건만 읽는다
@@ -185,7 +189,7 @@ async def test_agent_token_reads_the_company_it_names(monkeypatch: pytest.Monkey
     monkeypatch.setenv("AX_AGENT_TOKENS", "finance=tok-finance")
     monkeypatch.delenv("AGENT_TEMPLATE_MOCK", raising=False)
     mine = await _open("nubitour", "evt_g1")
-    cat = await _open(None, "evt_g2")
+    cat = await _open("catbooks", "evt_g2")
     client = TestClient(app)
 
     def listed(headers: dict[str, str]) -> set[str]:
@@ -197,9 +201,9 @@ async def test_agent_token_reads_the_company_it_names(monkeypatch: pytest.Monkey
     agent = {"Authorization": "Bearer tok-finance"}
     assert listed({**agent, "X-AX-Company": "nubitour"}) == {mine}
     assert listed({**agent, "X-AX-Company": "catbooks"}) == {cat}
-    assert listed({"X-AX-Company": "nubitour"}) == {cat}  # 토큰 없음: 머리를 믿지 않는다
+    assert listed({"X-AX-Company": "nubitour"}) == set()  # 토큰 없음: 머리를 믿지 않는다
     bad = {"Authorization": "Bearer not-a-token", "X-AX-Company": "nubitour"}
-    assert listed(bad) == {cat}
+    assert listed(bad) == set()
 
 
 @pytest.mark.asyncio

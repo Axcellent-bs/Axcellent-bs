@@ -40,19 +40,21 @@ def test_catbooks_session_scopes_catbooks_shared_and_anonymous_see_no_company(
         _session("shop-demo", company_role="admin"),  # 별칭도 캣북스
     ):
         assert client.get("/api/whose", headers=headers).json()["data"]["company"] == "catbooks"
-    # 세션 회사가 없으면 회사를 걸지 않는다(캣북스 아님). 그때 `visible`은 아무 건도 안 보인다
+    # 세션 회사가 없으면 회사 없음(`NOBODY`, 캣북스 아님, 11/30). 아무 건도 안 보인다
     for headers in (
         {"Authorization": "Bearer shared-human-token"},
         {"Authorization": "Bearer axs1.broken.token"},
         {},
     ):
-        assert client.get("/api/whose", headers=headers).json()["data"]["company"] is None
+        company = client.get("/api/whose", headers=headers).json()["data"]["company"]
+        assert company == company_scope.NOBODY
 
 
 def test_no_company_session_does_not_fall_back_to_catbooks_scope(client: TestClient) -> None:
     headers = {"Authorization": _session(no_company=True)["Authorization"]}
-    # 소속 없는 세션은 회사를 걸지 않는다(업무 경로는 각 경로의 인증 검사가 403으로 막는다)
-    assert client.get("/api/whose", headers=headers).json()["data"]["company"] is None
+    # 소속 없는 세션은 회사 없음(업무 경로는 각 경로의 인증 검사가 403으로 막는다)
+    company = client.get("/api/whose", headers=headers).json()["data"]["company"]
+    assert company == company_scope.NOBODY
 
 
 def test_no_company_request_sees_no_company_rows(client: TestClient, app: FastAPI) -> None:
@@ -100,5 +102,5 @@ def test_verified_service_token_names_the_company(
     bad = client.get(whose, headers={**admin, "X-AX-Company": "../x"}).json()["data"]["company"]
     assert bad == company_scope.NOBODY  # 형식이 틀리면 캣북스가 아니라 없는 회사
     forged = {"Authorization": "Bearer nope", "X-AX-Company": "nubi"}
-    assert client.get(whose, headers=forged).json()["data"]["company"] is None
-    assert client.get(whose, headers=admin).json()["data"]["company"] is None
+    assert client.get(whose, headers=forged).json()["data"]["company"] == company_scope.NOBODY
+    assert client.get(whose, headers=admin).json()["data"]["company"] == company_scope.NOBODY

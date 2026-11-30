@@ -60,7 +60,8 @@ def test_old_db_gets_a_company_column_and_old_rows_are_catbooks(tmp_path: Path) 
     assert _tenants(path) == [("infrachat-1", "catbooks")]
 
 
-def test_new_threads_are_catbooks_unless_told(tmp_path: Path) -> None:
+def test_new_threads_are_the_request_company_unless_told(tmp_path: Path) -> None:
+    """안 주면 지금 요청 회사(시험은 캣북스 요청 안에서 돈다)."""
     path = tmp_path / "infra_chat.db"
     store = threads.ChatStore(str(path))
     store.create("하나", "yejin")
@@ -69,11 +70,17 @@ def test_new_threads_are_catbooks_unless_told(tmp_path: Path) -> None:
     assert [t for _, t in _tenants(path)] == ["catbooks", "catbooks", "nubi-tour"]
 
 
-def test_a_bad_company_id_is_stored_as_catbooks(tmp_path: Path) -> None:
+def test_a_bad_company_id_is_not_stored_as_catbooks(tmp_path: Path) -> None:
+    """11/30: 맞지 않는 회사 값은 캣북스가 아니라 회사 없음으로 적는다(캣북스 화면에 안 보인다)."""
+    from ax_agent_template import company_scope
+
     path = tmp_path / "infra_chat.db"
     store = threads.ChatStore(str(path))
     store.create("하나", "yejin", tenant_id="Not OK!")
-    assert _tenants(path)[0][1] == "catbooks"
+    assert _tenants(path)[0][1] == company_scope.NOBODY
+    with company_scope.no_company():
+        store.create("둘", "yejin")
+    assert _tenants(path)[1][1] == company_scope.NOBODY
 
 
 class FakeLLM:

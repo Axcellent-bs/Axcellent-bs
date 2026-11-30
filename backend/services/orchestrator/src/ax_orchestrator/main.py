@@ -101,8 +101,9 @@ class AppState:
 
     @staticmethod
     def company() -> str:
-        """지금 요청의 회사. 요청 밖이면 기본 회사(catbooks)."""
-        return request_company.active() or TENANT_ID_CATBOOKS
+        """지금 요청의 회사. 회사를 모르면 `NOBODY`(캣북스로 떨어지지 않는다, 11/30).
+        스스로 도는 루틴은 서버가 시작할 때 캣북스를 걸어 둔다(`lifespan`)."""
+        return request_company.request_company()
 
     @property
     def manager(self) -> IncidentManager | None:
@@ -199,6 +200,8 @@ class AppState:
 
     async def ensure_manager(self) -> None:
         """skill 요청 회사의 매니저가 없으면 만든다. 기본 회사는 지금까지처럼 켠 뒤에 만든다."""
+        if request_company.is_nobody(self.company()):
+            return  # 회사를 모르는 요청에는 매니저(저장소)를 만들지 않는다(11/30)
         if self.manager is None and self.company() != TENANT_ID_CATBOOKS:
             await self.build()
 
@@ -207,10 +210,14 @@ class AppState:
         base = self.stores.get(TENANT_ID_CATBOOKS)
         if base is not None:
             for cid in base.company_ids():
-                if cid != TENANT_ID_CATBOOKS and cid not in self.managers:
+                if (
+                    cid != TENANT_ID_CATBOOKS
+                    and not request_company.is_nobody(cid)
+                    and cid not in self.managers
+                ):
                     with request_company.using(cid):
                         await self.build()
-        return list(self.managers)
+        return [cid for cid in self.managers if not request_company.is_nobody(cid)]
 
     async def start_runner(self, cid: str) -> None:
         """그 회사의 의뢰 중 시킬 단계가 남은 것을 이어 시키고, 부서의 긴 작업 알림을 지켜본다."""
@@ -257,6 +264,15 @@ async def start_event_bus() -> bool:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    # 시작할 때 띄우는 루틴(이벤트 받기·의뢰 실행기)은 설치 회사(캣북스)의 일이다. 회사마다 도는
+    # 실행기는 `start_runner(cid)`가 그 회사를 다시 건다(11/30: 회사 없음 = 아무것도 안 보임)
+    with request_company.using(request_company.CATBOOKS):
+        async with _serve():
+            yield
+
+
+@asynccontextmanager
+async def _serve() -> AsyncIterator[None]:
     await start_event_bus()
     # 다시 켠 직후에도 저장된 이벤트가 목록에 보이게 미리 만든다
     # (실제 모드, 또는 저장 파일을 준 목 모드)
@@ -516,8 +532,9 @@ async def set_request_brand_character(
     """
     runner = state.manager.request_runner if state.manager else None
     outcome, outdated = (
-        runner.answer_brand_character(request_id, body.record_id, by=who,
-                                      cast=[m.model_dump() for m in body.cast])  # fmt: skip
+        runner.answer_brand_character(
+            request_id, body.record_id, by=who, cast=[m.model_dump() for m in body.cast]
+        )  # fmt: skip
         if runner
         else ("missing", False)
     )

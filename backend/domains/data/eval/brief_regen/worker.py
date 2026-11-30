@@ -51,6 +51,14 @@ async def main(spec: dict) -> dict:
     return {"status": got["status"], "blocked": (got.get("blocked") or {}).get("code")}
 
 
+def _run(spec: dict) -> dict:
+    """캣북스 서버·수집기 역할이라 캣북스를 명시해 건다(11/30: 범위 없음 = 회사 없음)."""
+    from ax_agent_template import company_scope
+
+    with company_scope.using(company_scope.CATBOOKS):
+        return asyncio.run(main(spec))
+
+
 if __name__ == "__main__":
     spec = json.loads(Path(sys.argv[1]).read_text("utf-8"))
-    print(json.dumps(asyncio.run(main(spec)), ensure_ascii=False), flush=True)
+    print(json.dumps(_run(spec), ensure_ascii=False), flush=True)

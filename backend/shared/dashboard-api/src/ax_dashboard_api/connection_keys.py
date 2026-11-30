@@ -180,8 +180,8 @@ def _load() -> dict[str, Any]:
 
 
 def _cid() -> str:
-    """이 요청의 회사: 로그인 세션 회사. 공용 토큰·세션 없음은 캣북스(예전 그대로)."""
-    return company_scope.scope_id(session_company())
+    """이 요청의 회사: 로그인 세션 회사. 세션이 없으면 `NOBODY`(캣북스로 떨어지지 않는다, 11/30)."""
+    return company_scope.request_company_of(session_company())
 
 
 def _record(data: dict[str, Any], cid: str) -> dict[str, Any] | None:

@@ -58,8 +58,13 @@ class RequestCompany:
 
 
 def company_name() -> str:
-    """그 요청 회사의 이름(회사 목록). 요청 밖이면 기본 회사, 이름을 모르면 "우리 회사"."""
-    company = get_company(request_scope.active() or default_company_id())
+    """그 요청 회사의 이름(회사 목록). 회사를 모르는 요청(`NOBODY`)이면 "우리 회사"(11/30: 기본
+    회사로 떨어지지 않는다). 요청이 아예 없는 호출(서버 밖)만 기본 회사. 이름이 없으면
+    "우리 회사"."""
+    cid = request_scope.active()
+    if cid == request_scope.NOBODY:
+        return UNKNOWN_COMPANY_NAME
+    company = get_company(cid or default_company_id())
     return company.name if company is not None and company.name else UNKNOWN_COMPANY_NAME
 
 

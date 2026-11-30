@@ -214,7 +214,8 @@ ADAPTER_DIR_NAME = "site_adapter"
 
 
 def adapter_dir(company_id: str | None = None) -> Path:
-    """그 회사의 변환기 폴더(짝·키·장부). 회사는 준 값 → 지금 요청 회사 → 캣북스.
+    """그 회사의 변환기 폴더(짝·키·장부). 회사는 준 값 → 지금 요청 회사. 둘 다 모르면 `NOBODY`
+    (빈 폴더 — 캣북스로 떨어지지 않는다, 11/30).
 
     - 캣북스: 환경변수 → 회사 폴더(켰을 때, 옛 폴더는 처음에 옮긴다) → 기본
       `backend/.data/site_adapter` (예전 그대로)
@@ -222,7 +223,11 @@ def adapter_dir(company_id: str | None = None) -> Path:
       캣북스 것이라 쓰지도 옮기지도 않는다. 회사 폴더를 정하지 않았으면
       `backend/.data/companies/<회사 ID>/site_adapter`
     """
-    cid = company_scope.scope_id(company_id or company_scope.active())
+    cid = (
+        company_scope.request_company_of(company_id)
+        if company_id
+        else company_scope.request_company()
+    )
     if cid != company_scope.CATBOOKS:
         found = company_path(cid, ADAPTER_DIR_NAME)
         return (

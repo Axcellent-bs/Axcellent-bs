@@ -68,15 +68,22 @@ def test_scope_id_aliases_and_unknown_values_become_catbooks() -> None:
         assert cs.scope_id(bad) == "catbooks"  # type: ignore[arg-type]
 
 
-def test_active_is_the_request_company_then_the_current_tenant(
+@pytest.mark.no_company_http  # 요청 밖을 시험한다
+def test_active_is_the_request_company_and_nobody_outside_a_request(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    assert cs.active() == "catbooks"  # 연결 전
-    monkeypatch.setenv("AX_TENANT", "nubi")  # 스스로 도는 루틴: 지금 회사
-    assert cs.current_id() == cs.active() == "nubi"
+    """11/30: 요청 밖은 설치의 지금 회사(`AX_TENANT`)로 떨어지지 않고 회사 없음(`NOBODY`)."""
+    from ax_agent_template import company_scope
+
+    assert cs.active() == company_scope.NOBODY
+    monkeypatch.setenv("AX_TENANT", "nubi")
+    assert cs.current_id() == "nubi"
+    assert cs.active() == company_scope.NOBODY
     with cs.using("shop-demo"):
-        assert cs.active() == "catbooks"  # 요청의 회사가 먼저
-    assert cs.active() == "nubi"
+        assert cs.active() == "catbooks"  # 요청의 회사
+    with company_scope.using("nubi"):
+        assert cs.active() == "nubi"  # 서버가 건 요청 회사
+    assert cs.active() == company_scope.NOBODY
 
 
 def test_scoped_handler_uses_the_request_meta_tenant() -> None:

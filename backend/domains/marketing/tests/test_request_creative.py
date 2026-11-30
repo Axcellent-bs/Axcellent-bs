@@ -125,7 +125,7 @@ def _make(env: dict[str, Any], record_id: str, company: str | None = None) -> An
     )
 
     async def go():  # noqa: ANN202
-        with company_scope.using(company):
+        with company_scope.using(company or company_scope.CATBOOKS):
             return await request_creative.make_video(request, env["ledger"])
 
     return _run(go)
@@ -176,7 +176,7 @@ def _skill(skill: str, input_: dict[str, Any], company: str | None = None) -> An
     request = AgentRequest(meta=_meta(company), skill=skill, input=input_)
 
     async def go():  # noqa: ANN202
-        with company_scope.using(company):
+        with company_scope.using(company or company_scope.CATBOOKS):
             return await handlers.HANDLERS[skill](request)
 
     return asyncio.run(go())

@@ -157,6 +157,7 @@ def test_reads_the_vault_once_per_request(runtime) -> None:
     assert len(calls) == 1
 
 
+@pytest.mark.no_company_http
 def test_no_company_header_sees_no_deploys(runtime) -> None:
     """11/30: 세션도 회사 머리도 없는 서비스 호출은 아무 회사 이력도 못 본다(캣북스로 안 떨어짐)."""
     runtime.history.connected = lambda: {"shop-api"}

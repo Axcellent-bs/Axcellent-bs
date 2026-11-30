@@ -68,6 +68,7 @@ def _window() -> tuple[datetime, datetime]:
 # ---------------------------------------------------------------- 업무 리포트 일간 저장
 
 
+@pytest.mark.no_company_http  # 루틴 밖(범위 없음)에서 시작해도 캣북스를 거는지 본다
 def test_report_snapshots_run_per_company_in_its_scope(monkeypatch: pytest.MonkeyPatch) -> None:
     seen: list[tuple[str, str | None, str | None]] = []
 
@@ -89,8 +90,8 @@ def test_report_snapshots_run_per_company_in_its_scope(monkeypatch: pytest.Monke
         clock=lambda: NOW, rounds=1,
     ))  # fmt: skip
     assert [(t, c) for t, c, _ in seen] == [(TENANT_ID_DEFAULT, None), (NUBI, NUBI), (STUDY, STUDY)]
-    # 캣북스는 예전처럼 범위 없이, 다른 회사는 그 회사 범위 안에서 만든다
-    assert seen[0][2] is None
+    # 캣북스도 캣북스 범위를 명시해 건다(11/30), 다른 회사는 그 회사 범위 안에서 만든다
+    assert seen[0][2] == company_scope.CATBOOKS
     assert company_scope.scope_id(seen[1][2]) == NUBI
     assert company_scope.scope_id(seen[2][2]) == STUDY
 

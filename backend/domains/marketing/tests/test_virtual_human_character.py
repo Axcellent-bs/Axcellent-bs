@@ -69,7 +69,7 @@ def _upload(env: dict[str, Any], monkeypatch: pytest.MonkeyPatch, kind: str | No
     monkeypatch.setattr(handlers.STATE, "media_ledger", env["ledger"])
 
     async def go() -> Any:
-        with company_scope.using(company):
+        with company_scope.using(company or company_scope.CATBOOKS):
             out = await handlers.HANDLERS["character_sheet_prompt"](
                 _sheet_request(kind, confirmed, company)
             )

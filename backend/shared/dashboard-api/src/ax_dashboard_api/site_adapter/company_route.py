@@ -117,21 +117,20 @@ class CompanyRouteMiddleware:
                 await self.app(inner, receive, send)
             return
         if path.startswith(ADAPTER_PREFIX + "/"):
-            # 예전 캣북스 주소(`/site-adapter/api/...`)를 다른 회사가 부르면 막는다(#1649)
+            # 예전 캣북스 주소(`/site-adapter/api/...`)를 다른 회사가 부르면 막는다(#1649).
+            # 주소 자체가 캣북스를 가리키므로 캣북스를 명시해 건다(11/30: 회사 없음이 아니다)
             caller = _caller_company(scope)
             if caller is not None and caller != company_scope.CATBOOKS:
                 await _refuse(send)
                 return
+            with company_scope.using(company_scope.CATBOOKS):
+                await self.app(scope, receive, send)
+            return
         if _screen(path):
             with company_scope.using(session_company()):
                 await self.app(scope, receive, send)
             return
-        # 그 밖의 화면 경로(주문·회원·사이트 자료 중계 등): 다른 회사 세션이면 그 회사로 읽는다.
-        # 걸지 않으면 연결·사이트 주소가 설치 회사(캣북스) 것으로 골라졌다(11/24 누비투어 연결).
-        # 캣북스 세션·공용 토큰·세션 없음은 예전 그대로(걸지 않음)
-        company = session_company()
-        if company and company_scope.scope_id(company) != company_scope.CATBOOKS:
-            with company_scope.using(company):
-                await self.app(scope, receive, send)
-            return
-        await self.app(scope, receive, send)
+        # 그 밖의 화면 경로(주문·회원·사이트 자료 중계 등): 세션 회사로 읽는다. 세션이 없으면
+        # `NOBODY` — 설치 회사(캣북스)로 떨어지지 않는다(11/30)
+        with company_scope.using(session_company() or company_scope.NOBODY):
+            await self.app(scope, receive, send)

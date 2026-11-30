@@ -193,13 +193,13 @@ def _run(coro_fn, company: str = "catbooks"):  # noqa: ANN001, ANN202
         await rr.wait_idle()
         return out
 
-    with company_scope.using(company):
+    with company_scope.using(company or company_scope.CATBOOKS):
         return asyncio.run(go())
 
 
 def _sheet(env: dict[str, Any], company: str = "catbooks") -> str:
     # 제작 기록은 요청 회사 칸에 있다(#1636): 그 회사로 기록을 남기고 그 회사로 그린다
-    with company_scope.using(company):
+    with company_scope.using(company or company_scope.CATBOOKS):
         rid = cr.store().add_sheet(SHEET, None, None)
 
     async def go() -> None:

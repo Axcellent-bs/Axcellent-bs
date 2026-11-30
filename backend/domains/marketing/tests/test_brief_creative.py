@@ -87,7 +87,7 @@ def _call(
     )
 
     async def go():  # noqa: ANN202
-        with company_scope.using(company):
+        with company_scope.using(company or company_scope.CATBOOKS):
             out = await brief_creative.prepare_brief_creative(
                 request, briefs=briefs, ledger=env["ledger"]
             )

@@ -11,8 +11,8 @@ domains끼리 import하지 않으므로 마케팅 `company_scope.py`를 복사�
 - 어느 회사인가 (`active()`):
   - skill 요청: data 핸들러 입구(`scoped`)가 `request.meta.tenant_id`를 그 요청 동안 정한다
     (contextvar. 그 요청에서 띄운 작업(asyncio task)도 같은 값을 잇는다)
-  - 그 밖(수집기·키워드 풀·일간 스냅샷·campaign_update 같은 스스로 도는 루틴): 지금 회사
-    `tenant.current()`
+  - 그 밖(수집기·키워드 풀·일간 스냅샷·campaign_update 같은 스스로 도는 루틴): 서버 시작 루틴이
+    건 캣북스, 회사마다 도는 작업은 `company_jobs`가 건 회사. 아무도 안 걸었으면 `NOBODY`(11/30)
   - 별칭 `shop-demo`는 `catbooks`로, 없거나 맞지 않는 값은 캣북스. 쓰기는 늘 정식 id로 한다
 - 회사 ID 없는 요청 거절은 하지 않는다(4단계)
 """
@@ -47,14 +47,15 @@ def current_id() -> str:
 
 
 def active() -> str:
-    """지금 쓰는 회사: data가 건 회사 → 서버가 건 요청 회사 → 지금 회사.
+    """지금 쓰는 회사: data가 건 회사 → 서버가 건 요청 회사. 둘 다 없으면 `NOBODY`(회사를 모르는
+    요청 — 아무것도 안 보인다. 설치의 지금 회사(캣북스)로 떨어지지 않는다, 11/30 예진 님).
 
-    서버(agent-template)는 skill 요청의 `meta.tenant_id`와 화면 경로의 로그인 세션 회사를 공용
-    `company_scope`에 건다. data가 따로 걸지 않은 경로(화면용 HTTP 목록 등)도 그 회사로 읽게
-    공용 값을 본다(11/24 누비투어 연결: 누비투어 화면에 캣북스 목록이 섞임)."""
+    서버(agent-template)는 skill 요청의 `meta.tenant_id`, 화면 경로의 로그인 세션 회사, 시작
+    루틴(lifespan)의 캣북스를 공용 `company_scope`에 건다. 회사마다 도는 작업은 `company_jobs`가
+    회사마다 건다. 스레드로 넘기는 작업은 contextvars를 복사해 넘긴다."""
     from ax_agent_template import company_scope as request_scope
 
-    return _ACTIVE.get() or request_scope.active() or current_id()
+    return _ACTIVE.get() or request_scope.request_company()
 
 
 def meta_tenant() -> str:

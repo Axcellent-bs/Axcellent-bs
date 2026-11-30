@@ -5,9 +5,9 @@
 
 회사 칸(여러 회사 설계 1-6, 2026-11-20): 줄마다 `tenant_id`(회사 ID). 옛 DB는 켤 때
 `ALTER TABLE ... DEFAULT 'catbooks'`로 칸을 붙여 기존 줄은 캣북스가 된다. 새 대화는 요청 메타의
-회사(별칭은 정식 id로, 맞지 않으면 캣북스). 읽기·바꾸기·숨기기는 지금 요청의 회사(`company_scope`)
-건만 본다(11/25: 누비투어 화면에 캣북스 대화가 보였다). 요청 밖(30분 자동 끝내기·재시작 정리)은
-모든 회사를 본다.
+회사(별칭은 정식 id로, 맞지 않으면 회사 없음). 읽기·바꾸기·숨기기는 지금 요청의 회사
+(`company_scope`) 건만 본다(11/25: 누비투어 화면에 캣북스 대화가 보였다).
+요청 밖(30분 자동 끝내기·재시작 정리)은 모든 회사를 본다.
 
 status: `talking`(말 걸 수 있음) · `answering`(AI 답을 만드는 중) · `closed`(끝남, 더는 못 보냄).
 기획·마케팅·고객지원 직접 대화와 같다. 30분 동안 말이 없으면 자동으로 끝낸다.
@@ -25,7 +25,6 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from ax_agent_template import company_scope
-from ax_agent_template.companies import canonical_company_id
 from ax_contracts.schemas.common import TENANT_ID_CATBOOKS, TENANT_ID_DEFAULT
 
 MAX_MESSAGES = 60  # 한 대화에 남기는 메시지 수(넘으면 오래된 것부터 버린다)
@@ -105,7 +104,7 @@ class ChatStore:
             return "1 = 1", ()
         if company_scope.is_nobody():  # 11/30: 회사를 모르면 아무 대화도 안 보인다
             return "1 = 0", ()
-        cid = company_scope.scope_id(company_scope.active())
+        cid = company_scope.request_company()
         if cid == company_scope.CATBOOKS:
             return "tenant_id IN (?, ?)", (TENANT_ID_CATBOOKS, TENANT_ID_DEFAULT)
         return "tenant_id = ?", (cid,)
@@ -144,8 +143,13 @@ class ChatStore:
         return [self._view(r) for r in rows]
 
     def create(self, title: str, who: str | None, tenant_id: str | None = None) -> dict[str, Any]:
-        """새 대화. `tenant_id`는 정식 회사 ID로 바꿔 적고, 없거나 맞지 않으면 캣북스."""
-        tenant = canonical_company_id(tenant_id) or TENANT_ID_CATBOOKS
+        """새 대화. `tenant_id`는 정식 회사 ID로 바꿔 적는다. 안 주면 지금 요청 회사. 맞지 않는
+        값이나 회사를 모르는 요청은 회사 없음(`NOBODY`) — 캣북스 대화로 적지 않는다(11/30)."""
+        tenant = (
+            company_scope.request_company_of(tenant_id)
+            if tenant_id
+            else company_scope.request_company()
+        )
         now = self.clock().isoformat()
         with self._lock:
             row = self._db.execute(

@@ -255,7 +255,6 @@ async def run_company_snapshots_forever(
     다른 회사는 그 회사 범위(`company_scope.using`) 안에서 그 회사 id로 만들고 저장한다
     (`build_for(저장 tenant, 범위 회사 id 또는 None)`). 한 회사가 실패해도 다음 회사는 계속한다.
     `rounds`는 시험용."""
-    import contextlib
 
     from ax_agent_template import company_scope
 
@@ -269,7 +268,8 @@ async def run_company_snapshots_forever(
             logger.warning("업무 리포트 회사 목록을 읽지 못함: %s", type(error).__name__)
             others = []
         for tenant, cid in [(tenant_id, None), *((c, c) for c in others)]:
-            scope = company_scope.using(cid) if cid else contextlib.nullcontext()
+            # 캣북스 차례도 캣북스를 명시해 건다(11/30: 범위 없음 = 회사 없음 = 아무것도 안 보임)
+            scope = company_scope.using(cid or company_scope.CATBOOKS)
             try:
                 with scope:
                     await snapshot_tick(store, build_for(tenant, cid), tenant, clock(), backfill)

@@ -39,7 +39,6 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
 from ax_agent_template import company_scope, events, llm_usage
-from ax_agent_template.companies import default_company_id
 from ax_agent_template.config import (
     MAX_PATH_LENGTH,
     PLACEHOLDER_TOKEN,
@@ -231,6 +230,11 @@ def _service_company(headers: list[tuple[bytes, bytes]]) -> str | None:
     return canonical_company_id(raw.strip()) or company_scope.NOBODY
 
 
+def _missing_tenant() -> str:
+    """skill 요청 meta에 `tenant_id` 키가 없을 때의 회사: 회사를 모르는 요청(`NOBODY`, 11/30)."""
+    return company_scope.NOBODY
+
+
 class SessionCompanyScope:
     """화면용 HTTP 경로에 로그인 세션의 회사를 건다(11/24, 누비투어 연결).
 
@@ -238,7 +242,7 @@ class SessionCompanyScope:
     회사를 몰라 저장소가 설치 회사(캣북스)로 읽었다. 사람 세션 토큰의 회사(`cid`)가 캣북스가 아니면
     요청 동안 `company_scope.using`을 걸어 그 회사 건만 보게 한다. 캣북스 세션도 캣북스를
     건다(11/27). 세션이 없으면 검증된 에이전트·운영자 토큰이 실은 `X-AX-Company`를 건다(11/30).
-    둘 다 없으면 회사를 걸지 않는다(`visible`은 아무 건도 안 보임). 시작 루틴(lifespan)은 캣북스.
+    둘 다 없으면 `NOBODY`를 건다(아무것도 안 보임, 11/30). 시작 루틴(lifespan)은 캣북스.
     """
 
     def __init__(self, app: Any) -> None:
@@ -256,12 +260,9 @@ class SessionCompanyScope:
             return
         headers = scope.get("headers", [])
         company = _session_company(headers) or _service_company(headers)
-        if not company:
-            # 회사를 모르는 요청: 회사를 걸지 않는다(None). `visible`로 거르는 저장소는 아무 건도
-            # 안 보인다(11/30). `scope_id(active())`로 저장소를 고르는 곳은 아직 캣북스(후속)
-            await self.app(scope, receive, send)
-            return
-        with company_scope.using(company):
+        # 회사를 모르는 요청은 `NOBODY`: 거르는 저장소도, 회사별 저장소를 고르는 곳
+        # (`request_company()`)도 아무것도 안 보인다. 캣북스로 떨어지지 않는다(11/30)
+        with company_scope.using(company or company_scope.NOBODY):
             await self.app(scope, receive, send)
 
 
@@ -328,9 +329,9 @@ def create_agent_app(card: AgentCard, handlers: Mapping[str, Handler]) -> FastAP
         meta_raw = raw.get("meta") if isinstance(raw, dict) else None
         if not isinstance(meta_raw, dict) or not meta_raw.get("context_id"):
             return _bad_request(ErrorCode.MISSING_CONTEXT.value, "context_id가 없다")
-        # 키가 없으면 기본 회사로 본다(통과). 키가 있는데 비었으면 거절한다.
-        # 기본값 채우기를 거절로 바꾸는 건 강제 단계(설계 4장)다. 그때까지 동작은 그대로다
-        tenant_raw = meta_raw["tenant_id"] if "tenant_id" in meta_raw else default_company_id()
+        # 키가 없으면 회사를 모르는 요청(`NOBODY`)으로 본다 — 기본 회사로 채우지 않는다(11/30).
+        # 키가 있는데 비었으면 거절한다
+        tenant_raw = meta_raw["tenant_id"] if "tenant_id" in meta_raw else _missing_tenant()
         if not tenant_raw:
             return _bad_request(ErrorCode.MISSING_CONTEXT.value, "tenant_id가 비었다")
         try:

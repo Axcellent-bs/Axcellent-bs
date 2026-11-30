@@ -47,7 +47,7 @@ from ax_agent_template.company_scope import scope_id
 from ax_agent_template.server import verify_token
 from ax_dashboard_api import accounts
 from ax_dashboard_api.auth import bearer, require_human
-from ax_dashboard_api.envelope import ApiError, ok, session_company
+from ax_dashboard_api.envelope import ApiError, ok, request_company
 
 DB_ENV = "AX_INCIDENT_CAUSES_DB"
 TEXT_MAX = 1000
@@ -186,7 +186,7 @@ IncidentId = Path(ge=1, le=INCIDENT_ID_MAX)
 
 @router.get("/{incident_id}/cause")
 def get_incident_cause(incident_id: int = IncidentId) -> dict[str, Any]:
-    return ok(get_store().state(scope_id(session_company()), incident_id))
+    return ok(get_store().state(request_company(), incident_id))
 
 
 @router.post("/{incident_id}/cause")

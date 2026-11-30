@@ -31,7 +31,6 @@ from ax_agent_template.logging import log_event
 from ax_agent_template.server import verify_token
 from ax_contracts.schemas import (
     TENANT_ID_ALIASES,
-    TENANT_ID_DEFAULT,
     EventEnvelope,
     EventType,
     HandoffCompleteBody,
@@ -161,8 +160,12 @@ def _names(company: str) -> list[str]:
 
 
 def _tenant() -> str:
-    """이 요청의 회사(정식 id). 세션이면 그 회사, 공용 토큰이면 설치 `TENANT_ID`(옛 동작)."""
-    return scope_id(session_company() or os.getenv("TENANT_ID", TENANT_ID_DEFAULT))
+    """이 요청의 회사(정식 id). 세션이면 그 회사, 세션이 없으면 `NOBODY`(아무 건도 안 보임 —
+    설치 회사로 떨어지지 않는다, 11/30)."""
+    from ax_agent_template import company_scope
+
+    company = session_company()
+    return scope_id(company) if company else company_scope.NOBODY
 
 
 def _agent_from(authorization: str | None) -> str:
