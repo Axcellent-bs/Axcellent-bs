@@ -81,9 +81,13 @@ def test_bad_company_id_is_refused(seen: _Seen, capsys: pytest.CaptureFixture[st
 
 @pytest.mark.no_company_http  # 명령은 서버 밖(범위 없음)에서 돈다
 def test_all_walks_every_connected_company_and_survives_one_failure(
-    seen: _Seen, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    seen: _Seen,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
 ) -> None:
     monkeypatch.setattr(sc, "watched_companies", lambda env: [NUBI, STUDY])
+    monkeypatch.setenv("AX_COMPANIES_FILE", str(_companies_file(tmp_path)))
     real = cli._verify
 
     def flaky(tenant_id, args, env):  # noqa: ANN001, ANN202
@@ -141,3 +145,72 @@ def test_verify_reads_only_that_company_rows(tmp_path: Path) -> None:
     both = _db(tmp_path / "both.db", {NUBI: nubi, STUDY: study})
     assert _report(both, NUBI) == _report(_db(tmp_path / "n.db", {NUBI: nubi}), NUBI)
     assert _report(both, STUDY) == _report(_db(tmp_path / "s.db", {STUDY: study}), STUDY)
+
+
+# --- 11/30 서버: 셸에서 --all을 부르면 회사 목록을 못 찾아 캣북스만(머리줄 없이) 돌았다 ---------
+
+
+def _companies_file(folder: Path) -> Path:
+    import json
+
+    path = folder / "companies.json"
+    rows = [
+        {"company_id": "catbooks", "name": "캣북스", "created_at": "2026-11-01T00:00:00Z"},
+        {"company_id": NUBI, "name": "누비투어", "created_at": "2026-11-18T00:00:00Z"},
+        {"company_id": STUDY, "name": "스터디온에듀", "created_at": "2026-11-26T00:00:00Z"},
+    ]
+    path.write_text(json.dumps({"companies": rows}, ensure_ascii=False), encoding="utf-8")
+    return path
+
+
+@pytest.fixture
+def shell_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    """서버 셸처럼: run_all.sh가 넣는 회사 목록 env가 없고, 목·가짜 출처도 아님."""
+    for name in ("AX_COMPANIES_FILE", "AX_COMPANY_CONNECTION_FILE", "DATA_MOCK",
+                 "AGENT_TEMPLATE_MOCK", "DATA_SALES_SOURCE"):  # fmt: skip
+        monkeypatch.delenv(name, raising=False)
+    data = tmp_path / "data"
+    data.mkdir()
+    monkeypatch.setattr(cli, "DEFAULT_CONNECTION_FILE", data / "company_connection.json")
+    return data
+
+
+@pytest.mark.no_company_http
+def test_all_from_shell_finds_the_service_company_list(
+    seen: _Seen,
+    shell_env: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from types import SimpleNamespace
+
+    from ax_agent_template import company_connection
+
+    _companies_file(shell_env)  # run_all.sh 기본 자리(backend/.data) 옆 companies.json
+    on = SimpleNamespace(enabled=True)
+    monkeypatch.setattr(company_connection, "read_connection",
+                        lambda cid=None: on if cid in (NUBI, STUDY) else None)  # fmt: skip
+    assert cli.main(["--verify-days", "3", "--every", "1", "--all"]) == 0
+    assert [c[0] for c in seen.calls] == ["shop-demo", NUBI, STUDY]
+    out = capsys.readouterr().out
+    assert "== 캣북스 (shop-demo) ==" in out
+    assert f"== 누비투어 ({NUBI}) ==" in out and f"== 스터디온에듀 ({STUDY}) ==" in out
+
+
+@pytest.mark.no_company_http
+def test_all_without_company_list_fails_instead_of_catbooks_only(
+    seen: _Seen, shell_env: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert cli.main(["--verify-days", "3", "--all"]) == 2
+    assert seen.calls == []  # 캣북스만 조용히 돌지 않는다
+    assert "회사 목록 파일이 없어요" in capsys.readouterr().out
+
+
+@pytest.mark.no_company_http
+def test_all_prints_catbooks_header_even_when_no_other_company_is_connected(
+    seen: _Seen, shell_env: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _companies_file(shell_env)  # 다른 회사는 연결 파일이 없어 이번엔 캣북스만
+    assert cli.main(["--verify-days", "3", "--all"]) == 0
+    assert [c[0] for c in seen.calls] == ["shop-demo"]
+    assert "== 캣북스 (shop-demo) ==" in capsys.readouterr().out
