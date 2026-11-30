@@ -233,6 +233,15 @@ class VideoStore:
         out = [_video(r) for r in rows]
         return out if include_test else [v for v in out if not v.test]
 
+    def tenants(self, platform: str) -> list[str]:
+        """그 플랫폼 영상이 등록된 회사 id 목록 (수집기용, 중복 없이, 정렬).
+        회사 칸이 비었거나 옛 값(shop-demo)인 줄은 캣북스로 합친다."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT DISTINCT tenant_id FROM videos WHERE platform = ?", (platform,)
+            ).fetchall()
+        return sorted({company_scope.scope_id(r[0]) for r in rows})
+
     def find(self, *, key: str | None = None, campaign_id: str | None = None) -> Video | None:
         """영상 키로(공유 측정값이라 회사를 보지 않는다) 또는 캠페인으로(그 회사만) 찾는다."""
         with self._lock:
