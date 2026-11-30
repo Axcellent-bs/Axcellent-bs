@@ -17,7 +17,7 @@ from infra_agent.main import app
 V1_AT = datetime(2026, 11, 13, 4, 0, tzinfo=UTC)  # 쇼핑몰이 v1로 돌기 시작한 시각
 DEPLOYED = datetime(2026, 11, 13, 5, 0, tzinfo=UTC)  # v2 배포
 NOW = DEPLOYED + timedelta(minutes=2)  # 장애 감지·진단
-ADMIN = {"Authorization": "Bearer mock:admin"}
+ADMIN = {"Authorization": "Bearer mock:admin", "X-AX-Company": "catbooks"}  # 회사를 밝힌다(11/30)
 ROLLBACK = {"service": "shop-api", "from_version": "v2"}
 
 

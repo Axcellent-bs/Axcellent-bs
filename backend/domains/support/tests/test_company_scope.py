@@ -146,19 +146,22 @@ def test_claim_list_and_queue_hold_only_the_requesting_company(client: TestClien
 
 
 # ---------------------------------------------------------------- 요청 밖
-def test_outside_a_request_only_catbooks_is_seen() -> None:
-    """11/27: 회사가 안 걸렸으면(캣북스 세션·공용 토큰·스스로 도는 루틴) 캣북스 건만 보인다.
+def test_outside_a_request_nothing_is_seen() -> None:
+    """11/30: 회사가 안 걸렸으면 아무 건도 안 보인다(11/27에는 캣북스 건만, 그 전엔 전부).
 
-    예전에는 모든 회사 건이 보여 캣북스 화면에 다른 회사 문의가 섞였다."""
+    캣북스 세션·시작 루틴·skill 요청은 서버가 회사를 건다. 회사를 모르는 길만 여기 온다."""
     cat = inquiry("shop-demo")
     acme = inquiry(ACME, context_id="ctx_ui_2")
-    assert company_scope.active() is None
-    assert {c.id for c in handlers.STORE.all()} == {cat.id}
-    assert handlers.STORE.get(acme.id) is None
+    with company_scope.no_company():
+        assert company_scope.active() is None
+        assert handlers.STORE.all() == []
+        assert handlers.STORE.get(acme.id) is None
+        assert handlers.STORE.get(cat.id) is None
     with company_scope.using(ACME):
         assert {c.id for c in handlers.STORE.all()} == {acme.id}
         assert handlers.STORE.get(cat.id) is None
-    assert handlers.STORE.get(cat.id) is not None
+    with company_scope.using("catbooks"):
+        assert {c.id for c in handlers.STORE.all()} == {cat.id}
 
 
 def test_unknown_or_missing_company_falls_back_to_catbooks() -> None:

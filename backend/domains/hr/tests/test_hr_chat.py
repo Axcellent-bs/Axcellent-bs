@@ -15,6 +15,21 @@ from hr_agent.main import app
 from hr_agent.services import Services
 
 A = {"Authorization": "Bearer human:gaon"}
+
+
+@pytest.fixture(autouse=True)
+def _catbooks_session(monkeypatch: pytest.MonkeyPatch) -> None:
+    """화면은 로그인 세션(`X-AX-Session`)으로 회사를 밝힌다. 세션이 없으면 회사를 모르는 요청이라
+    아무 대화도 안 보인다(11/30). 이 시험의 화면 요청은 캣북스 세션이다."""
+    from ax_agent_template import human_auth as ha
+
+    monkeypatch.setenv(ha.SESSION_SECRET_ENV, "s" * 40)  # 테스트용 자리값
+    token, _ = ha.issue_session(
+        account_id="acc-gaon", name="가온", role="admin", company_id="catbooks",
+        company_role="admin",
+    )  # fmt: skip
+    monkeypatch.setitem(A, "X-AX-Session", token)
+    monkeypatch.setitem(B, "X-AX-Session", token)  # 같은 회사(캣북스) 다른 사람
 B = {"Authorization": "Bearer human:narae"}
 
 

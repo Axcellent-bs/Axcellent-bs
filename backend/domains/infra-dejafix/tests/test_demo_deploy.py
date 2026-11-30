@@ -15,7 +15,7 @@ from infra_agent.diagnosis import diagnose
 from infra_agent.main import app
 
 PATH = "/api/infra/demo-deploy"
-ADMIN = {"Authorization": "Bearer admin-test-token"}
+ADMIN = {"Authorization": "Bearer admin-test-token", "X-AX-Company": "catbooks"}  # 11/30
 AGENT = {"Authorization": "Bearer orchestrator-test-token"}
 DEMO_DAY = datetime(2026, 11, 9, 3, 0, tzinfo=UTC)  # 마지막 시연 데이터 배포보다 한참 뒤
 

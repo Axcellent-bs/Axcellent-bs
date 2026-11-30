@@ -7,7 +7,10 @@
 - 어느 회사인가:
   - skill 요청: 서버가 핸들러를 부르는 동안 `meta.tenant_id`의 정식 id (contextvar. 그 요청에서
     띄운 작업(asyncio task)도 같은 값을 잇는다)
-  - 그 밖(스스로 도는 루틴·회사 모르는 HTTP 경로): None. `visible`은 캣북스 건만 보인다(11/27)
+  - 서버가 시작할 때 띄운 루틴(lifespan): 설치 회사(캣북스) 작업이라 서버가 캣북스를 건다
+    (`server.SessionCompanyScope`). 회사마다 도는 작업은 `company_jobs`가 회사마다 다시 건다
+  - 회사를 모르는 HTTP 요청(세션 없음): 회사를 걸지 않는다(None)
+  - 그래도 회사가 안 걸린 곳(None): `visible`은 아무 건도 안 보인다(11/30, 캣북스로 안 떨어짐)
   - 별칭 `shop-demo`는 `catbooks`로, 없거나 형식이 맞지 않는 값은 캣북스
 - 회사 목록에 없는 값·형식이 틀린 값은 거절하지 않고 경고 로그만 남긴다(`checked`, 값마다 한 번).
   거절(`TENANT_REQUIRED`)은 설계 4장 강제 단계에서 켠다. 그전에는 경고만
@@ -31,6 +34,9 @@ from ax_agent_template.industry_terms import Terms, terms_for
 from ax_contracts.schemas.common import TENANT_ID_CATBOOKS
 
 CATBOOKS = TENANT_ID_CATBOOKS
+# 회사를 모르는 요청에 거는 없는 회사(11/30). 회사 ID 형식은 맞고 회사 발급 형식(`c-` + 16진)과
+# 겹치지 않아 어느 회사 건·회사별 저장소와도 맞지 않는다 → 회사를 모르면 아무것도 안 보인다
+NOBODY = "no-company"
 # 경고를 한 번씩만 남길 값의 수 상한 (토큰을 가진 부서만 부르므로 많지 않다)
 _WARN_LIMIT = 256
 
@@ -52,22 +58,43 @@ def active() -> str | None:
 
 
 def visible(tenant_id: str | None) -> bool:
-    """이 회사의 건을 지금 보여도 되는가. 회사가 안 걸렸으면 캣북스 건만.
+    """이 회사의 건을 지금 보여도 되는가. 회사가 안 걸렸으면 아무 건도 안 보인다.
 
-    11/27: 예전에는 회사 없음(캣북스 세션·스스로 도는 루틴) = 모든 회사 통과라 캣북스 화면·캣북스
-    주기 차례에 다른 회사 건이 보였다. 회사 칸이 없거나 옛 값(`shop-demo`)인 건은 `scope_id`가
-    캣북스로 보므로 그대로 캣북스에 남는다. 모든 회사를 도는 작업은 `company_jobs`로 회사마다 건다.
+    11/30(예진 님): 회사가 정해지지 않으면 아무것도 보여 주지 않는다(11/27 #1979의 "캣북스만"을
+    바꿈). 캣북스 세션·캣북스 주기 작업·skill 요청은 서버가 회사를 걸므로 여기 오지 않는다.
+    회사 칸이 없거나 옛 값(`shop-demo`)인 건은 `scope_id`가 캣북스로 보므로 캣북스 요청에 보인다.
     """
-    company = _ACTIVE.get() or CATBOOKS
+    company = _ACTIVE.get()
+    if company is None:
+        return False
     return scope_id(tenant_id) == company
+
+
+def is_nobody(company_id: str | None = None) -> bool:
+    """회사를 모르는 요청인가(준 값, 없으면 지금 요청). None·`NOBODY` 둘 다 True."""
+    cid = company_id if company_id is not None else _ACTIVE.get()
+    return cid is None or cid == NOBODY
 
 
 @contextmanager
 def using(company_id: str | None) -> Iterator[str]:
-    """이 블록 안에서 저장소가 그 회사 건만 보게 한다."""
+    """이 블록 안에서 저장소가 그 회사 건만 보게 한다.
+
+    별칭(`shop-demo`)·없는 값·형식이 틀린 값은 지금처럼 캣북스(`scope_id`). 회사를 모를 때 아무 건도
+    안 보이게 하려면 `NOBODY`를 건다."""
     token = _ACTIVE.set(scope_id(company_id))
     try:
         yield _ACTIVE.get() or CATBOOKS
+    finally:
+        _ACTIVE.reset(token)
+
+
+@contextmanager
+def no_company() -> Iterator[None]:
+    """이 블록 안에서 회사를 걸지 않는다(None). 회사 모르는 길을 시험하는 데 쓴다."""
+    token = _ACTIVE.set(None)
+    try:
+        yield
     finally:
         _ACTIVE.reset(token)
 

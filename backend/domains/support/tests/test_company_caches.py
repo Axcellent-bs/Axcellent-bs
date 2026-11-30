@@ -31,8 +31,9 @@ def test_incident_queue_rows_stay_in_their_company() -> None:
         assert [i.tenant_id for i in queue.list()] == ["nubi-tour"]
     with company_scope.using("catbooks"):
         assert [i.tenant_id for i in queue.list()] == ["shop-demo"]
-    # 회사가 안 걸렸으면 캣북스 줄만(11/27: 예전에는 전부). 줄은 요청 안에서만 만들고 바뀐다
-    assert [i.tenant_id for i in queue.list()] == ["shop-demo"]
+    # 회사가 안 걸렸으면 아무 줄도 안 보인다(11/30, 11/27에는 캣북스 줄만)
+    with company_scope.no_company():
+        assert queue.list() == []
 
 
 def test_settlement_batches_are_kept_per_company(

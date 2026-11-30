@@ -285,7 +285,7 @@ def test_other_agents_cannot_open_the_chat() -> None:
 
 def test_chat_threads_are_seen_only_by_their_company() -> None:
     """누비투어 요청에는 캣북스 대화가 안 보인다(목록·열기·숨기기).
-    회사가 안 걸린 요청은 캣북스만, 요청 밖 정리 루틴은 모두 본다 (11/25·11/27)."""
+    회사가 안 걸린 요청은 아무것도 못 보고, 정리 루틴은 모두 본다 (11/25·11/30)."""
     from ax_agent_template import company_scope
 
     store = threads.ChatStore()
@@ -299,8 +299,12 @@ def test_chat_threads_are_seen_only_by_their_company() -> None:
     with company_scope.using("catbooks"):
         assert [t["id"] for t in store.list_all()] == [cat["id"]]
         assert store.get(nubi["id"]) is None
-    # 요청 밖(회사 없음)은 캣북스만(11/27: 예전에는 전부). 정리 루틴은 모든 회사를 본다
-    assert [t["id"] for t in store.list_all()] == [cat["id"]]
+    # 회사가 안 걸렸으면 아무 대화도 안 보인다(11/30, 11/27에는 캣북스만). 정리 루틴은 모두 본다
+    with company_scope.no_company():
+        assert store.list_all() == []
+        assert store.get(cat["id"]) is None
+    with company_scope.using(company_scope.NOBODY):
+        assert store.list_all() == []
     assert set(store.expire_idle(minutes=-1)) == {cat["id"], nubi["id"]}
 
 

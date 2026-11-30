@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -124,3 +125,14 @@ def gate(monkeypatch: pytest.MonkeyPatch):
         return fake
 
     return install
+
+
+@pytest.fixture(autouse=True)
+def _catbooks_request() -> Iterator[None]:
+    """서버가 요청마다 회사를 거는 것처럼(skill = meta.tenant_id, 화면 = 세션, 시작 루틴 = 캣북스)
+    시험도 캣북스 요청 안에서 돈다. 회사 모르는 길은 `company_scope.no_company()`로 따로 시험한다
+    (11/30: 회사가 안 걸리면 아무것도 안 보인다)."""
+    from ax_agent_template import company_scope
+
+    with company_scope.using(company_scope.CATBOOKS):
+        yield

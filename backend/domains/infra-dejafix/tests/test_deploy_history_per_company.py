@@ -79,10 +79,13 @@ def test_nubi_screen_does_not_see_catbooks_deploys(runtime: Runtime) -> None:
     _catbooks_deploy(runtime)
     nubi = _get({**DASHBOARD, "X-AX-Company": NUBI})
     assert nubi == []
-    # 캣북스는 그대로: 회사 머리 없음(예전) · 캣북스 · 별칭 shop-demo
-    for headers in (DASHBOARD, {**DASHBOARD, "X-AX-Company": "catbooks"},
+    # 캣북스는 회사를 밝히면 그대로: 캣북스 · 별칭 shop-demo
+    for headers in ({**DASHBOARD, "X-AX-Company": "catbooks"},
                     {**DASHBOARD, "X-AX-Company": "shop-demo"}):  # fmt: skip
         assert [r["version"] for r in _get(headers)] == ["v3.0.1"]
+    # 11/30: 회사 머리가 없으면 아무것도 안 보인다(예전에는 캣북스 이력)
+    with company_scope.no_company():
+        assert _get(DASHBOARD) == []
 
 
 def test_bad_company_header_does_not_fall_back_to_catbooks(runtime: Runtime) -> None:
@@ -101,7 +104,7 @@ def test_nubi_sees_only_its_own_deploys(runtime: Runtime) -> None:
     nubi.connected = lambda: {"tour-api"}
     nubi.replace_service("tour-api", [_run("9", "v1.0.0", 3)], tool="github_actions")
     assert [r["service"] for r in _get({**DASHBOARD, "X-AX-Company": NUBI})] == ["tour-api"]
-    assert [r["service"] for r in _get(DASHBOARD)] == ["shop-api"]
+    assert [r["service"] for r in _get({**DASHBOARD, "X-AX-Company": "catbooks"})] == ["shop-api"]
 
 
 def test_history_for_follows_request_company(runtime: Runtime) -> None:

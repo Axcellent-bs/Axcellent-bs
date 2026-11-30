@@ -13,12 +13,13 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
+from ax_agent_template import company_scope
 from infra_agent.deploy_tools import ToolRun
 from infra_agent.main import app
 
 PATH = "/api/infra/deployments/latest"
-DASHBOARD = {"Authorization": "Bearer dashboard-test-token"}
-ADMIN = {"Authorization": "Bearer admin-test-token"}
+DASHBOARD = {"Authorization": "Bearer dashboard-test-token", "X-AX-Company": "catbooks"}  # 11/30
+ADMIN = {"Authorization": "Bearer admin-test-token", "X-AX-Company": "catbooks"}  # 11/30
 AGENT = {"Authorization": "Bearer orchestrator-test-token"}
 NOW = datetime(2026, 10, 21, 5, 10, tzinfo=UTC)
 
@@ -154,3 +155,12 @@ def test_reads_the_vault_once_per_request(runtime) -> None:
     calls.clear()
     assert len(_get(DASHBOARD)) == 3
     assert len(calls) == 1
+
+
+def test_no_company_header_sees_no_deploys(runtime) -> None:
+    """11/30: 세션도 회사 머리도 없는 서비스 호출은 아무 회사 이력도 못 본다(캣북스로 안 떨어짐)."""
+    runtime.history.connected = lambda: {"shop-api"}
+    runtime.history.replace_service("shop-api", [_run("1", "v3.0.1", 5)], tool="github_actions")
+    with company_scope.no_company():  # 시험 기본 범위(캣북스)를 빼고 회사 모르는 요청으로
+        assert _get({"Authorization": "Bearer dashboard-test-token"}) == []
+    assert [r["version"] for r in _get(DASHBOARD)] == ["v3.0.1"]
