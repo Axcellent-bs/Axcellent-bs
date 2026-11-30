@@ -3017,11 +3017,13 @@ function askData<T>(skill: string, what: string, input: Record<string, unknown> 
 /** 데이터 화면이 data A2A를 부를 때의 고정 context (다른 화면 호출의 ctx_ui_ 접두사와 같다) */
 export const UI_CONTEXT = "ctx_ui_dashboard";
 
-/** data 요청 meta에 실을 회사. 캣북스는 싣지 않는다: data skill은 입력 tenant_id(기본 shop-demo)와 meta를 견주는데
- *  정식 id "catbooks"를 싣으면 어긋나 invalid_input이 된다(11/24 고객·시장 분석 전부 실패). 다른 회사만 싣는다 */
-function dataTenant(): { tenant_id?: string } {
+/** data 요청 meta에 실을 회사. 캣북스는 입력 기본값과 같은 별칭 "shop-demo"로 싣는다(11/24 정식 id로 싣었다가
+ *  입력과 어긋나 invalid_input). 11/30부터 meta에 회사가 없으면 서버가 "회사를 모르는 요청"으로 봐서 캣북스
+ *  화면이 공통 카탈로그(장르 없음)로 계산됐다 — 캣북스도 꼭 싣는다. 세션이 없으면 싣지 않는다(아무것도 안 보임) */
+export function dataTenant(): { tenant_id?: string } {
   const id = sessionCompanyId();
-  return id && id !== "catbooks" ? { tenant_id: id } : {};
+  if (!id) return {};
+  return { tenant_id: id === "catbooks" ? "shop-demo" : id };
 }
 
 async function sendData<T>(skill: string, what: string, input: Record<string, unknown>, deadlineMs: number): Promise<A2AResult<T>> {
