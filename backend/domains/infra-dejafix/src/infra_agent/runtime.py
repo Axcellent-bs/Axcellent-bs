@@ -104,10 +104,12 @@ class Runtime:
     def history_for(self, company: str | None = None) -> DeploymentHistory:
         """그 회사의 배포 이력: 준 값 → 지금 요청의 회사.
 
-        캣북스·회사 없음(스스로 도는 캣북스 작업)은 `history`. 다른 회사는 그 회사 칸
+        캣북스는 `history`, 회사를 모르면(None·`NOBODY`) 빈 이력. 다른 회사는 그 회사 칸
         (없으면 빈 칸을 만든다). 다른 회사 이력은 섞지 않는다."""
         cid = company if company is not None else company_scope.active()
-        if cid is None or company_scope.scope_id(cid) == company_scope.CATBOOKS:
+        if company_scope.is_nobody(cid):  # 11/30: 회사를 모르면 빈 이력(캣북스로 떨어지지 않음)
+            return DeploymentHistory([], connected=set)
+        if company_scope.scope_id(cid) == company_scope.CATBOOKS:
             return self.history
         key = company_scope.scope_id(cid)
         found = self.company_histories.get(key)
@@ -135,7 +137,7 @@ class Runtime:
     def diagnosis_of(self, context_id: str) -> Diagnosis | None:
         """그 사건의 진단. 다른 회사 요청이 저장한 진단은 없는 것으로 본다."""
         diag = self.diagnoses.get(context_id)
-        if diag is None:
+        if diag is None or company_scope.is_nobody():  # 11/30: 회사를 모르면 없음
             return None
         if self._diagnosis_scope(context_id) != company_scope.scope_id(company_scope.active()):
             return None

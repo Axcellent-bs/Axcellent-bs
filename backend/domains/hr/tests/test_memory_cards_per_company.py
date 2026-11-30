@@ -60,14 +60,25 @@ def mixed() -> tuple[MixedMemory, HttpMemoryClient]:
 
 
 @pytest.mark.asyncio
-async def test_no_company_sees_only_catbooks_cards(mixed) -> None:
+async def test_no_company_sees_no_cards(mixed) -> None:
+    # 11/30: 회사가 안 걸렸으면 아무 카드도 안 보인다(11/27에는 캣북스 카드만)
     fake, memory = mixed
-    assert company_scope.active() is None
-    assert [c.card_id for c in await memory.list_cards()] == ["cat-1"]
-    assert [h.card.card_id for h in await memory.search_cards("x")] == ["cat-1"]
-    assert await memory.get_card("nubi-1") is None
-    assert await memory.get_card("cat-1") is not None
+    with company_scope.no_company():
+        assert company_scope.active() is None
+        assert await memory.list_cards() == []
+        assert await memory.search_cards("x") == []
+        assert await memory.get_card("nubi-1") is None
+        assert await memory.get_card("cat-1") is None
     assert all("tenant_id" not in p for p in fake.params)  # 회사가 안 걸렸으면 넘기지 않는다
+
+
+@pytest.mark.asyncio
+async def test_catbooks_request_sees_only_catbooks_cards(mixed) -> None:
+    fake, memory = mixed
+    with company_scope.using(company_scope.CATBOOKS):
+        assert [c.card_id for c in await memory.list_cards()] == ["cat-1"]
+        assert await memory.get_card("nubi-1") is None
+        assert await memory.get_card("cat-1") is not None
 
 
 @pytest.mark.asyncio

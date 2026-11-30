@@ -96,13 +96,15 @@ class ChatStore:
 
     @staticmethod
     def _mine() -> tuple[str, tuple[str, ...]]:
-        """지금 요청의 회사 조건. 회사가 안 걸렸으면(공용 토큰·스스로 도는 루틴) 캣북스만.
+        """지금 요청의 회사 조건. 회사가 안 걸렸으면(None·`NOBODY`) 아무 줄도 안 보인다(11/30).
 
         11/27: 예전에는 회사 없음 = 조건 없음이라 캣북스 화면에 다른 회사 대화까지 보였다.
         캣북스 줄은 쓸 때 정식 id(`catbooks`)로 적고 옛 DB 기본값도 `catbooks`다. 별칭도 함께 본다.
         모든 회사를 보는 건 정리 루틴(`expire_idle`·`recover_orphans`, `_EVERYWHERE`)뿐이다."""
         if _EVERYWHERE.get():
             return "1 = 1", ()
+        if company_scope.is_nobody():  # 11/30: 회사를 모르면 아무 대화도 안 보인다
+            return "1 = 0", ()
         cid = company_scope.scope_id(company_scope.active())
         if cid == company_scope.CATBOOKS:
             return "tenant_id IN (?, ?)", (TENANT_ID_CATBOOKS, TENANT_ID_DEFAULT)

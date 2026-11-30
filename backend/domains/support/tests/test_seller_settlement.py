@@ -19,6 +19,7 @@ from typing import Any
 import httpx
 import pytest
 
+from ax_agent_template import company_scope
 from ax_agent_template import execute as template_execute
 from ax_contracts.schemas import AgentRequest, RequestMeta, TaskStatus
 from ax_contracts.schemas.execute import ExecuteDecision, HoldReason
@@ -1282,12 +1283,13 @@ def test_coupon_read_falls_back_to_the_claims_key(monkeypatch: pytest.MonkeyPatc
     된다."""
     monkeypatch.setenv("SUPPORT_AGENT_CARD", "/x/settlement/agent-card.json")
     monkeypatch.delenv("AX_SERVICE_NAME", raising=False)
-    monkeypatch.setenv("AX_SHOP_CLIENT_KEYS", "inquiry:k1,claims:k2")
-    assert sb.coupon_headers() == {"Authorization": "Bearer k2"}
-    monkeypatch.setenv("AX_SHOP_CLIENT_KEYS", "inquiry:k1,claims:k2,settlement:k3")
-    assert sb.coupon_headers() == {"Authorization": "Bearer k3"}  # 따로 있으면 그 키
-    monkeypatch.setenv("AX_SHOP_CLIENT_KEYS", "inquiry:k1")
-    assert sb.coupon_headers() is None  # 없으면 쿠폰을 못 받은 장부(정산금을 내지 않는다)
+    with company_scope.no_company():  # 회사 머리 없이 키만 본다
+        monkeypatch.setenv("AX_SHOP_CLIENT_KEYS", "inquiry:k1,claims:k2")
+        assert sb.coupon_headers() == {"Authorization": "Bearer k2"}
+        monkeypatch.setenv("AX_SHOP_CLIENT_KEYS", "inquiry:k1,claims:k2,settlement:k3")
+        assert sb.coupon_headers() == {"Authorization": "Bearer k3"}  # 따로 있으면 그 키
+        monkeypatch.setenv("AX_SHOP_CLIENT_KEYS", "inquiry:k1")
+        assert sb.coupon_headers() is None  # 없으면 쿠폰을 못 받은 장부(정산금을 내지 않는다)
 
 
 # ------------------------------------------------- #1013 리뷰 · AI 자동 요청 (2026-11-12)

@@ -26,6 +26,7 @@
 
 from __future__ import annotations
 
+import contextvars
 import json
 import logging
 import threading
@@ -128,7 +129,12 @@ class ResultCache:
                 with self._lock:
                     self._running.discard(key)
 
-        thread = threading.Thread(target=go, name="sales-cache-refresh", daemon=True)
+        # 요청 회사(contextvar)를 뒤 스레드에 잇는다: 스레드는 contextvar를 물려받지 않아
+        # 회사 없는 계산이 된다(11/30, 회사를 모르면 아무것도 안 보인다)
+        ctx = contextvars.copy_context()
+        thread = threading.Thread(
+            target=ctx.run, args=(go,), name="sales-cache-refresh", daemon=True
+        )
         with self._lock:
             self._threads = [t for t in self._threads if t.is_alive()] + [thread]
         thread.start()

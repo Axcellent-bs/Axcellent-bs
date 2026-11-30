@@ -173,7 +173,8 @@ def main() -> int:
     ap.add_argument("--cooldown", type=float, default=8.0)
     ap.add_argument("--out", type=Path, default=BACKEND / ".data" / "incident_memory_trial.json")
     args = ap.parse_args()
-    auth = {"Authorization": f"Bearer {admin_token()}"}
+    # 회사를 밝힌다(11/30: 회사를 모르는 요청은 아무 회사 건도 못 본다). 캣북스 시연
+    auth = {"Authorization": f"Bearer {admin_token()}", "X-AX-Company": "catbooks"}
     results: list[dict[str, Any]] = []
     started = datetime.now(UTC).isoformat()
     with httpx.Client() as c:

@@ -26,6 +26,8 @@ if [ -z "$TOKEN" ]; then
   exit 1
 fi
 AUTH="Authorization: Bearer $TOKEN"
+# 회사를 밝힌다(11/30: 회사를 모르는 요청은 아무 회사 건도 못 본다). 캣북스 시연 기본
+COMPANY="X-AX-Company: ${AX_COMPANY:-catbooks}"
 JSON="Content-Type: application/json"
 
 field() {  # field <json> <이름>: 맨 처음 나오는 "이름":"값"의 값
@@ -33,11 +35,11 @@ field() {  # field <json> <이름>: 맨 처음 나오는 "이름":"값"의 값
 }
 
 shop_version() {
-  curl -s "$SHOP" -H "$AUTH"
+  curl -s "$SHOP" -H "$AUTH" -H "$COMPANY"
 }
 
 dev_merge() {  # dev_merge <서비스 버전> <제목>
-  curl -s -X POST "$DEV" -H "$AUTH" -H "$JSON" -d "{\"deployed_version\":\"$1\",\"title\":\"$2\"}"
+  curl -s -X POST "$DEV" -H "$AUTH" -H "$COMPANY" -H "$JSON" -d "{\"deployed_version\":\"$1\",\"title\":\"$2\"}"
 }
 
 case "${1:-}" in
@@ -53,14 +55,14 @@ case "${1:-}" in
       echo "이미 v2(잘못된 배포)입니다. 먼저 --reset 으로 되돌리세요." >&2
       exit 1
     fi
-    deployed=$(curl -s -X PUT "$SHOP" -H "$AUTH" -H "$JSON" -d '{"version":"v2"}')
+    deployed=$(curl -s -X PUT "$SHOP" -H "$AUTH" -H "$COMPANY" -H "$JSON" -d '{"version":"v2"}')
     if [ "$(field "$deployed" version)" != "v2" ]; then
       echo "쇼핑몰 결제 설정을 v2로 바꾸지 못했습니다: $deployed" >&2
       exit 1
     fi
     echo "쇼핑몰: 결제 설정 $current → v2 (잘못된 배포)"
     body="{\"service\":\"$SERVICE\",\"version\":\"v2\",\"previous_version\":\"$current\",\"previous_at\":\"$since\",\"applies_to\":\"shop_payment_config\",\"change_summary\":\"결제 설정 v2 배포 (잘못된 배포 시연)\"}"
-    infra=$(curl -s -X POST "$INFRA" -H "$AUTH" -H "$JSON" -d "$body")
+    infra=$(curl -s -X POST "$INFRA" -H "$AUTH" -H "$COMPANY" -H "$JSON" -d "$body")
     if [ "$(field "$infra" version)" != "v2" ]; then
       echo "인프라 AI 배포 기록 실패: $infra (쇼핑몰은 v2입니다. --reset 으로 되돌리세요)" >&2
       exit 1
@@ -76,20 +78,20 @@ case "${1:-}" in
     echo "약 25초 뒤 사건이 열립니다. 끝나면: bash backend/scripts/demo_deploy.sh --reset"
     ;;
   --reset)
-    reset=$(curl -s -X PUT "$SHOP" -H "$AUTH" -H "$JSON" -d '{"version":"v1"}')
+    reset=$(curl -s -X PUT "$SHOP" -H "$AUTH" -H "$COMPANY" -H "$JSON" -d '{"version":"v1"}')
     if [ "$(field "$reset" version)" != "v1" ]; then
       echo "쇼핑몰 결제 설정을 v1로 되돌리지 못했습니다: $reset" >&2
       exit 1
     fi
     echo "쇼핑몰: 결제 설정 $(field "$reset" before) → v1"
     # 인프라 기록에서 지금 돌지 않는 배포(v2)를 되돌림으로 표시한다(다음 진단 후보에서 빠지게)
-    marked=$(curl -s -X POST "$INFRA/reset" -H "$AUTH" -H "$JSON" \
+    marked=$(curl -s -X POST "$INFRA/reset" -H "$AUTH" -H "$COMPANY" -H "$JSON" \
       -d "{\"service\":\"$SERVICE\",\"running_version\":\"v1\"}")
     echo "인프라 AI 기록 정리: $marked"
     ;;
   "")
     # (예전) 지금 시각 배포 기록만. 버전은 마지막 배포에서 하나 올린다
-    infra=$(curl -s -X POST "$INFRA" -H "$AUTH" -H "$JSON" -d '{}')
+    infra=$(curl -s -X POST "$INFRA" -H "$AUTH" -H "$COMPANY" -H "$JSON" -d '{}')
     version=$(field "$infra" version)
     service=$(field "$infra" service)
     if [ -z "$version" ] || [ -z "$service" ]; then

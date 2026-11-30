@@ -205,27 +205,62 @@ def _session_company(headers: list[tuple[bytes, bytes]]) -> str | None:
         return None
 
 
+CALLER_COMPANY = b"x-ax-company"  # 검증된 에이전트·운영자 토큰이 부르는 회사를 밝히는 머리
+
+
+def _service_company(headers: list[tuple[bytes, bytes]]) -> str | None:
+    """세션 없는 서비스 호출(에이전트·운영자 토큰)이 `X-AX-Company`로 밝힌 회사(11/30).
+
+    토큰이 명부에서 검증될 때만 믿는다. 형식이 틀린 값은 없는 회사(`NOBODY`)로 본다(캣북스로
+    떨어지지 않음). 머리가 없거나 토큰이 검증되지 않으면 None."""
+    raw = next((v.decode("latin-1") for k, v in headers if k.lower() == CALLER_COMPANY), None)
+    if raw is None:
+        return None
+    authorization = next(
+        (v.decode("latin-1") for k, v in headers if k.lower() == b"authorization"), None
+    )
+    token = _bearer(authorization)
+    if not token:
+        return None
+    try:
+        verify_token(token)
+    except PermissionError:
+        return None
+    from ax_agent_template.companies import canonical_company_id
+
+    return canonical_company_id(raw.strip()) or company_scope.NOBODY
+
+
 class SessionCompanyScope:
     """화면용 HTTP 경로에 로그인 세션의 회사를 건다(11/24, 누비투어 연결).
 
     skill 요청(`/a2a`)은 `meta.tenant_id`로 회사를 걸지만, 화면이 부르는 HTTP 경로(GET 목록 등)는
     회사를 몰라 저장소가 설치 회사(캣북스)로 읽었다. 사람 세션 토큰의 회사(`cid`)가 캣북스가 아니면
     요청 동안 `company_scope.using`을 걸어 그 회사 건만 보게 한다. 캣북스 세션도 캣북스를
-    건다(11/27). 공용 토큰·토큰 없음은 회사를 걸지 않는다(그때 `visible`은 캣북스 건만).
+    건다(11/27). 세션이 없으면 검증된 에이전트·운영자 토큰이 실은 `X-AX-Company`를 건다(11/30).
+    둘 다 없으면 회사를 걸지 않는다(`visible`은 아무 건도 안 보임). 시작 루틴(lifespan)은 캣북스.
     """
 
     def __init__(self, app: Any) -> None:
         self.app = app
 
     async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        if scope["type"] == "lifespan":
+            # 시작할 때 띄우는 루틴(문의 읽기 등)은 설치 회사(캣북스)의 일이다. 그 안에서 만든
+            # 작업이 캣북스를 잇는다. 회사마다 도는 작업은 `company_jobs`가 다시 건다(11/30)
+            with company_scope.using(company_scope.CATBOOKS):
+                await self.app(scope, receive, send)
+            return
         if scope["type"] != "http" or scope.get("path") == "/a2a":
             await self.app(scope, receive, send)
             return
-        company = _session_company(scope.get("headers", []))
+        headers = scope.get("headers", [])
+        company = _session_company(headers) or _service_company(headers)
         if not company:
+            # 회사를 모르는 요청: 회사를 걸지 않는다(None). `visible`로 거르는 저장소는 아무 건도
+            # 안 보인다(11/30). `scope_id(active())`로 저장소를 고르는 곳은 아직 캣북스(후속)
             await self.app(scope, receive, send)
             return
-        # 캣북스 세션도 캣북스를 건다(11/27: 회사 없음 = 모든 회사 통과를 막음)
         with company_scope.using(company):
             await self.app(scope, receive, send)
 

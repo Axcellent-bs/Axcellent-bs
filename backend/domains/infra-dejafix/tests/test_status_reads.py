@@ -223,14 +223,16 @@ def test_latest_deployments_without_company_is_empty_not_catbooks(runtime: Runti
     assert [d["service"] for d in res.output["deployments"]] == ["shop-api"]
 
 
-def test_history_for_still_defaults_to_catbooks_without_company(runtime: Runtime) -> None:
-    # 쓰기·롤백 경로가 쓰는 history_for()의 캣북스 기본값은 그대로다
-    token = company_scope._ACTIVE.set(None)
-    try:
-        assert runtime.history_for() is runtime.history
+def test_history_for_without_company_is_empty_not_catbooks(runtime: Runtime) -> None:
+    # 11/30: 회사를 모르면 history_for()도 빈 이력(예전에는 캣북스 이력). 캣북스는 회사를 걸어 쓴다
+    with company_scope.no_company():
+        assert runtime.history_for() is not runtime.history
+        assert runtime.history_for().deployments == []
         assert runtime.read_history() is not runtime.history
-    finally:
-        company_scope._ACTIVE.reset(token)
+    with company_scope.using(company_scope.NOBODY):
+        assert runtime.history_for() is not runtime.history
+    with company_scope.using(company_scope.CATBOOKS):
+        assert runtime.history_for() is runtime.history
 
 
 def _agent_request():
