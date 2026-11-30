@@ -96,7 +96,7 @@ class ChatStore:
         (`expire_idle`·`recover_orphans`, `_EVERYWHERE`)뿐이다."""
         if _EVERYWHERE.get():
             return "1 = 1", ()
-        return "tenant_id = ?", (request_scope.scope_id(request_scope.active()),)
+        return "tenant_id = ?", (request_scope.request_company(),)
 
     def _rows(self, sql: str, args: tuple = ()) -> list[dict[str, Any]]:
         with self._lock:
@@ -154,7 +154,7 @@ class ChatStore:
                     who,
                     now,
                     now,
-                    request_scope.scope_id(request_scope.active()),
+                    request_scope.request_company(),
                 ),
             )
             self._db.commit()

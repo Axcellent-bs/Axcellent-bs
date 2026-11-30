@@ -258,7 +258,7 @@ def _run(coro_fn, company: str = "catbooks"):  # noqa: ANN001, ANN202
         await yt.wait_idle()
         return out
 
-    with company_scope.using(company):
+    with company_scope.using(company or company_scope.CATBOOKS):
         return asyncio.run(go())
 
 

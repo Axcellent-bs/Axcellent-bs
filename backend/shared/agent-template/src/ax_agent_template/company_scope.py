@@ -9,9 +9,11 @@
     띄운 작업(asyncio task)도 같은 값을 잇는다)
   - 서버가 시작할 때 띄운 루틴(lifespan): 설치 회사(캣북스) 작업이라 서버가 캣북스를 건다
     (`server.SessionCompanyScope`). 회사마다 도는 작업은 `company_jobs`가 회사마다 다시 건다
-  - 회사를 모르는 HTTP 요청(세션 없음): 회사를 걸지 않는다(None)
-  - 그래도 회사가 안 걸린 곳(None): `visible`은 아무 건도 안 보인다(11/30, 캣북스로 안 떨어짐)
-  - 별칭 `shop-demo`는 `catbooks`로, 없거나 형식이 맞지 않는 값은 캣북스
+  - 회사를 모르는 HTTP 요청(세션 없음): `NOBODY`를 건다
+  - 회사가 안 걸렸거나(None) `NOBODY`면 아무 건도 안 보이고, 저장소도 `request_company()`가
+    `NOBODY`를 줘서 어느 회사 저장소와도 맞지 않는다(11/30, 캣북스로 안 떨어짐)
+  - 별칭 `shop-demo`는 `catbooks`로, 없거나 형식이 맞지 않는 요청 값은 `NOBODY`
+  - 저장된 건(행)의 회사 칸이 없거나 옛 값이면 그 건은 캣북스 것(`scope_id`/`owner_of_row`)
 - 회사 목록에 없는 값·형식이 틀린 값은 거절하지 않고 경고 로그만 남긴다(`checked`, 값마다 한 번).
   거절(`TENANT_REQUIRED`)은 설계 4장 강제 단계에서 켠다. 그전에는 경고만
 - 저장소는 `visible(tenant_id)`로 건마다 거르거나 `active()`로 회사별 저장소를 고른다.
@@ -48,8 +50,26 @@ _warned: set[str] = set()
 
 
 def scope_id(company_id: str | None) -> str:
-    """정식 회사 ID. 없거나 맞지 않으면 캣북스."""
+    """저장된 건(행)의 주인 회사. 회사 칸이 없거나 옛 값(`shop-demo`)이면 캣북스.
+
+    행 → 회사 판정에만 쓴다(회사 칸이 생기기 전 건은 모두 캣북스 것이었다). 요청이 어느 회사인지는
+    `request_company()`로 읽는다 — 요청 회사를 모르면 캣북스가 아니라 `NOBODY`다(11/30).
+    """
     return canonical_company_id(company_id) or CATBOOKS
+
+
+owner_of_row = scope_id
+
+
+def request_company() -> str:
+    """지금 요청의 회사(저장소 고르기용). 회사를 모르면 `NOBODY` — 어느 회사 저장소와도 맞지 않아
+    아무것도 안 보인다. 캣북스로 떨어지지 않는다(11/30 예진 님)."""
+    return _ACTIVE.get() or NOBODY
+
+
+def request_company_of(company_id: str | None) -> str:
+    """요청에 실려 온 회사 값을 정식 id로. 비었거나 형식이 틀리면 `NOBODY`(캣북스 아님)."""
+    return canonical_company_id(company_id) or NOBODY
 
 
 def active() -> str | None:
@@ -65,7 +85,7 @@ def visible(tenant_id: str | None) -> bool:
     회사 칸이 없거나 옛 값(`shop-demo`)인 건은 `scope_id`가 캣북스로 보므로 캣북스 요청에 보인다.
     """
     company = _ACTIVE.get()
-    if company is None:
+    if company is None or company == NOBODY:
         return False
     return scope_id(tenant_id) == company
 
@@ -80,11 +100,11 @@ def is_nobody(company_id: str | None = None) -> bool:
 def using(company_id: str | None) -> Iterator[str]:
     """이 블록 안에서 저장소가 그 회사 건만 보게 한다.
 
-    별칭(`shop-demo`)·없는 값·형식이 틀린 값은 지금처럼 캣북스(`scope_id`). 회사를 모를 때 아무 건도
-    안 보이게 하려면 `NOBODY`를 건다."""
-    token = _ACTIVE.set(scope_id(company_id))
+    별칭(`shop-demo`)은 캣북스. 없는 값·형식이 틀린 값은 `NOBODY`(회사를 모르는 요청 — 아무것도 안
+    보인다, 11/30)."""
+    token = _ACTIVE.set(request_company_of(company_id))
     try:
-        yield _ACTIVE.get() or CATBOOKS
+        yield _ACTIVE.get() or NOBODY
     finally:
         _ACTIVE.reset(token)
 
@@ -118,14 +138,14 @@ def scoped(handler: Callable[[Any], Awaitable[Any]]) -> Callable[[Any], Awaitabl
 def checked(tenant_id: str | None) -> str:
     """요청 회사 값을 정식 id로. 틀린 값·목록에 없는 회사는 경고만 남기고 거절하지 않는다.
 
-    - 형식이 틀리거나 비었으면 캣북스(`scope_id`와 같다)
+    - 형식이 틀리거나 비었으면 `NOBODY`(회사를 모르는 요청, 11/30 — 캣북스로 떨어지지 않는다)
     - 형식은 맞는데 회사 목록에 없으면 그 id 그대로 쓴다(그 회사 건만 보이니 다른 회사와 섞이지
       않는다). 회사를 목록에 넣기 전에 요청이 먼저 와도 데모가 멈추지 않게 한다
     """
     cid = canonical_company_id(tenant_id)
     if cid is None:
-        _warn_once(f"bad:{tenant_id!r}", "요청 회사 값이 맞지 않아 캣북스로 본다: %r", tenant_id)
-        return CATBOOKS
+        _warn_once(f"bad:{tenant_id!r}", "요청 회사 값이 맞지 않아 회사 없음: %r", tenant_id)
+        return NOBODY
     if cid != CATBOOKS and not is_company(cid):
         _warn_once(f"unknown:{cid}", "회사 목록에 없는 요청 회사다(거절하지 않음): %s", cid)
     return cid

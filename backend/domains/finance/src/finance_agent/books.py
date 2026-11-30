@@ -620,7 +620,7 @@ async def live_books(
 
 def side_call_seconds() -> float:
     """상품·판매자·쿠폰 읽기 시간 상한. 캣북스는 예전 그대로, 다른 회사(사이트 변환기)는 길게."""
-    cid = canonical_company_id(company_scope.active() or "") or company_scope.CATBOOKS
+    cid = company_scope.request_company()
     return CALL_SECONDS if cid == company_scope.CATBOOKS else ADAPTER_CALL_SECONDS
 
 
@@ -734,13 +734,13 @@ _live_inflights: dict[str, asyncio.Task[Books]] = {}
 
 
 def company() -> str:
-    """지금 요청 회사(정식 id). 요청 밖이면 캣북스."""
-    return canonical_company_id(company_scope.active()) or TENANT_ID_CATBOOKS
+    """지금 요청 회사(정식 id). 회사를 모르면 `NOBODY`(캣북스로 떨어지지 않는다, 11/30)."""
+    return company_scope.request_company()
 
 
 def live_cache(company_id: str | None = None) -> tuple[float, Books] | None:
     """그 회사(없으면 지금 요청 회사)의 캐시된 장부."""
-    cid = (canonical_company_id(company_id) or TENANT_ID_CATBOOKS) if company_id else company()
+    cid = company_scope.request_company_of(company_id) if company_id else company()
     return _live_caches.get(cid)
 
 

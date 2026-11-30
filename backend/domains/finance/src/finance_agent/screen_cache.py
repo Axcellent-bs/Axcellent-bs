@@ -29,7 +29,6 @@ from fastapi.responses import Response
 
 from ax_agent_template import company_scope
 from ax_agent_template.config import is_mock
-from ax_agent_template.server import _session_company
 from finance_agent import books as bk
 
 logger = logging.getLogger("ax.finance.screen_cache")
@@ -203,11 +202,14 @@ def add_screen_cache(app: FastAPI) -> None:
     async def screen_cache(request: Request, call_next: Any) -> Response:
         # 이 미들웨어는 세션 회사를 거는 `SessionCompanyScope`보다 바깥이라 여기서 직접 건다
         # (11/25: 걸지 않으면 열쇠가 늘 캣북스라 캣북스 화면이 다른 회사에 나갔다)
-        company = _session_company(request.scope.get("headers", []))
-        if company and company_scope.scope_id(company) != company_scope.CATBOOKS:
-            with company_scope.using(company):
-                return await _serve(request, call_next)
-        return await _serve(request, call_next)
+        # 11/30: 캣북스 세션도 캣북스를, 회사를 모르는 요청은 `NOBODY`를 건다. 열쇠가 회사 없음으로
+        # 섞여 캣북스 화면이 회사 모르는 요청에 나가지 않게 한다
+        from ax_agent_template import server as agent_server
+
+        headers = list(request.scope.get("headers", []))
+        company = agent_server._session_company(headers) or agent_server._service_company(headers)
+        with company_scope.using(company or company_scope.NOBODY):
+            return await _serve(request, call_next)
 
     async def _serve(request: Request, call_next: Any) -> Response:
         if request.method not in ("GET", "HEAD", "OPTIONS"):

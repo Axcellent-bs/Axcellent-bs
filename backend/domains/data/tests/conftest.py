@@ -1,5 +1,7 @@
 """data 테스트 공통 설정."""
 
+from collections.abc import Iterator
+
 import pytest
 
 from data_agent import demo_anchor
@@ -59,3 +61,16 @@ def _no_connected_company(monkeypatch: pytest.MonkeyPatch) -> None:
     """
     for name in ("AX_TENANT", "AX_COMPANY_CONNECTION_FILE", "AX_TENANTS_DIR"):
         monkeypatch.delenv(name, raising=False)
+
+
+
+@pytest.fixture(autouse=True)
+def _catbooks_http(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[None]:
+    """시험은 캣북스를 명시해 돈다(11/30, `testing.catbooks_test`). 회사 모르는 길은
+    `@pytest.mark.no_company_http`로 따로 시험한다."""
+    from ax_agent_template.testing import catbooks_test
+
+    with catbooks_test(request, monkeypatch):
+        yield

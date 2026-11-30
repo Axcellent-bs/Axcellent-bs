@@ -174,7 +174,7 @@ class ChatService:
     ) -> dict[str, Any]:
         """글을 저장하고 `answering`으로 돌려준다. 답은 뒤에서 붙는다(이벤트 루프 안에서 부른다).
 
-        `tenant_id`: 새 대화에 적을 회사(요청 메타). 없으면 캣북스.
+        `tenant_id`: 새 대화에 적을 회사(요청 메타). 없으면 지금 요청 회사(모르면 회사 없음, 11/30).
         """
         message = message.strip()
         if not message or len(message) > MAX_MESSAGE_CHARS:

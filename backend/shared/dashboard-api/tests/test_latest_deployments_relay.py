@@ -108,6 +108,7 @@ def _session(company: str) -> str:
     return token
 
 
+@pytest.mark.no_company_http
 def test_sends_the_session_company_to_infra(
     live: TestClient, infra: Infra, monkeypatch: pytest.MonkeyPatch
 ) -> None:

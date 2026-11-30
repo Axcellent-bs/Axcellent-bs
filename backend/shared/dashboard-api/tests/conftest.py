@@ -3,6 +3,8 @@
 토큰 확인 자체를 보는 테스트(`test_human_token.py`)는 헤더를 직접 지운다.
 """
 
+from collections.abc import Iterator
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -25,3 +27,16 @@ def fresh_orders_cache() -> None:
     from ax_dashboard_api import live_views
 
     live_views.clear_orders_cache()
+
+
+
+@pytest.fixture(autouse=True)
+def _catbooks_http(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[None]:
+    """시험은 캣북스를 명시해 돈다(11/30, `testing.catbooks_test`). 회사 모르는 길은
+    `@pytest.mark.no_company_http`로 따로 시험한다."""
+    from ax_agent_template.testing import catbooks_test
+
+    with catbooks_test(request, monkeypatch):
+        yield

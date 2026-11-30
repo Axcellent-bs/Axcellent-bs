@@ -65,10 +65,14 @@ _locks: dict[str, asyncio.Lock] = {}
 
 
 def company() -> str | None:
-    """이 요청의 회사(정식 ID). 요청 밖이면 설치 회사."""
+    """이 요청의 회사(정식 ID). 회사를 모르는 요청(`NOBODY`)이면 None — 설치 회사로 떨어지지
+    않는다(11/30). 요청이 아예 없는 호출(서버 밖 스크립트·시험)만 설치 회사."""
     from ax_agent_template import company_ai, company_scope
 
-    return company_scope.active() or company_ai.company_id()
+    active = company_scope.active()
+    if active == company_scope.NOBODY:
+        return None
+    return active or company_ai.company_id()
 
 
 def _service():  # noqa: ANN202 - ax_secret_store.SecretService

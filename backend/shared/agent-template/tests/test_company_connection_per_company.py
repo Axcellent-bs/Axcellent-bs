@@ -123,8 +123,9 @@ def test_request_company_picks_the_connection_and_ai_address(data: Path) -> None
         assert _url() == NUBI_SITE
         assert agent_url("shop-api") == NUBI_SITE
         assert cc.company_hosts() == frozenset({"127.0.0.1"})
-    with company_scope.using(None):  # 회사 ID 없는 요청 = 캣북스 (5단계 경고만 규칙)
-        assert agent_url("shop-api") == CAT_SHOP
+    with company_scope.using(None):  # 11/30: 회사 ID 없는 요청은 캣북스 연결을 쓰지 않는다
+        assert agent_url("shop-api") != CAT_SHOP
+        assert agent_url("shop-api").endswith("/site-adapter/" + company_scope.NOBODY)
     with company_scope.using("shop-demo"):  # 별칭도 캣북스
         assert agent_url("shop-api") == CAT_SHOP
 

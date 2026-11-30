@@ -73,6 +73,15 @@ def session_company() -> str | None:
     return _SESSION_COMPANY.get()
 
 
+def request_company() -> str:
+    """이 요청의 회사(정식 id, 저장소 고르기용): 세션(또는 검증된 서비스 토큰의 `X-AX-Company`) →
+    이미 걸린 요청 회사(`company_scope`). 둘 다 없으면 `NOBODY` — 아무 회사 건도 안 보인다.
+    캣북스로 떨어지지 않는다(11/30 예진 님)."""
+    from ax_agent_template import company_scope
+
+    return company_scope.request_company_of(_SESSION_COMPANY.get() or company_scope.active())
+
+
 def _company_from_authorization(authorization: str | None) -> str | None:
     """로그인 세션 토큰이면 그 회사. 그 밖이거나 검증이 안 되면 None(거절은 각 라우트 몫)."""
     from ax_agent_template import human_auth
@@ -106,6 +115,12 @@ class SessionCompanyMiddleware:
             elif key == b"x-ax-session":
                 session = value.decode("latin-1").strip()
         company = _company_from_authorization(authorization)
+        if company is None and not session:
+            # 세션이 없는 서비스 호출(에이전트·운영자 토큰): 검증된 토큰이 `X-AX-Company`로 밝힌
+            # 회사만 믿는다(11/30). 그 밖은 None → 회사를 모르는 요청(`NOBODY`)
+            from ax_agent_template.server import _service_company
+
+            company = _service_company(list(scope.get("headers", ())))
         if company is None and session:
             # 공용 토큰으로 부르는 화면(도구 연결 등)이 같이 싣는 로그인 세션
             # (`X-AX-Session`, 11/26).
@@ -121,13 +136,18 @@ class SessionCompanyMiddleware:
 def tenant_meta(explicit: str | None = None) -> dict[str, str]:
     """에이전트를 부를 때 `RequestMeta`에 더할 회사 칸. 명시한 값이 먼저, 없으면 세션 회사.
 
-    캣북스 세션과 세션 없는 호출(백그라운드·공용 토큰)은 칸을 비워 지금 기본값(shop-demo)을
-    그대로 둔다(받는 쪽의 로그 조회가 그 값을 본다). 다른 회사 세션이면 그 회사 id를 싣는다.
+    캣북스 세션은 칸을 비워 지금 기본값(shop-demo = 캣북스)을 둔다(받는 쪽의 로그 조회가 그 값을
+    본다). 다른 회사 세션이면 그 회사 id. 세션이 없으면 `NOBODY`를 실어 받는 쪽도 아무것도 안
+    보이게 한다(11/30: 기본값 shop-demo로 캣북스에 떨어지지 않게).
     """
+    from ax_agent_template import company_scope
+
     if explicit:
         return {"tenant_id": explicit}
     company = _SESSION_COMPANY.get()
-    if company and TENANT_ID_ALIASES.get(company, company) != TENANT_ID_CATBOOKS:
+    if not company:
+        return {"tenant_id": company_scope.NOBODY}
+    if TENANT_ID_ALIASES.get(company, company) != TENANT_ID_CATBOOKS:
         return {"tenant_id": company}
     return {}
 

@@ -164,9 +164,11 @@ def test_outside_a_request_nothing_is_seen() -> None:
         assert {c.id for c in handlers.STORE.all()} == {cat.id}
 
 
-def test_unknown_or_missing_company_falls_back_to_catbooks() -> None:
+def test_rows_without_company_are_catbooks_but_requests_without_company_see_nothing() -> None:
+    """옛 행(회사 칸 없음·별칭)은 캣북스 것, 회사 모르는 요청은 캣북스로 안 떨어진다(11/30)."""
     assert company_scope.scope_id(None) == "catbooks"
     assert company_scope.scope_id("shop-demo") == "catbooks"
     assert company_scope.scope_id("Not A Valid Id!") == "catbooks"
     with company_scope.using(None):
-        assert company_scope.visible("shop-demo") and not company_scope.visible(ACME)
+        assert not company_scope.visible("shop-demo") and not company_scope.visible(ACME)
+        assert company_scope.request_company() == company_scope.NOBODY

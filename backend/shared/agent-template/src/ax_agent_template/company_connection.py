@@ -26,7 +26,8 @@
   깨졌으면 경고를 한 번 남기고 없는 것으로 본다.
 - 회사별 연결(여러 회사 설계 6.2, 2026-11-23): 회사마다 연결 한 줄(`<회사 폴더>/<회사 ID>/
   company_connection.json`). 함수마다 `company_id`를 받고, 안 주면 지금 요청 회사
-  (`company_scope.active()`, skill 요청의 `meta.tenant_id`), 그것도 없으면 캣북스다.
+  (`company_scope.active()`, skill 요청의 `meta.tenant_id`). 회사를 모르는 요청(`NOBODY`)은
+  연결 없음(11/30), 요청이 아예 없는 호출(서버 밖)만 설치 연결(캣북스).
   - 캣북스: 위 이관·되돌리기 그대로(옛 단일 파일은 캣북스 것이다)
   - 다른 회사: 옛 단일 파일을 옮기지도 되살리지도 않는다. 늘 그 회사 폴더
     (`AX_COMPANY_FOLDERS=off`여도 그 회사 값은 회사 폴더에만 있으므로 그대로 읽는다)
@@ -99,7 +100,8 @@ HISTORY_SUFFIX = ".history.jsonl"
 
 
 def company_of(company_id: str | None = None) -> str:
-    """연결을 고를 회사: 준 값 → 지금 요청 회사(`company_scope.active()`) → 캣북스."""
+    """연결을 고를 회사: 준 값 → 지금 요청 회사. 회사를 모르는 요청(`NOBODY`)은 연결 없음(11/30).
+    요청이 아예 없는 호출(서버 밖 스크립트·설정 읽기)만 설치 연결(캣북스)."""
     return company_scope.scope_id(company_id or company_scope.active())
 
 

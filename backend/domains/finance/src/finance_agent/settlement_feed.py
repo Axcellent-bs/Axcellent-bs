@@ -67,7 +67,7 @@ async def _call_support(skill: str, payload: dict[str, Any]) -> AgentResult | No
 
 def _company() -> str:
     """지금 요청 회사(정식 id). 요청 밖이면 캣북스."""
-    return company_scope.scope_id(company_scope.active())
+    return company_scope.request_company()
 
 
 _caller: Caller = _call_support

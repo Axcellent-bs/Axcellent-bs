@@ -58,14 +58,15 @@ def test_server_sets_request_company_for_handler_and_spawned_task(
     assert company_scope.active() is None  # 요청이 끝나면 풀린다
 
 
-def test_alias_and_missing_tenant_are_catbooks(
+def test_alias_is_catbooks_and_missing_tenant_is_nobody(
     client: TestClient, request_body: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """11/30: 회사 칸이 없는 skill 요청은 기본 회사(캣북스)가 아니라 회사 없음(`NOBODY`)."""
     monkeypatch.delenv("AX_DEFAULT_COMPANY", raising=False)
     assert _company(client, request_body(tenant_id="shop-demo"))["company"] == "catbooks"
     body = request_body()
     body["meta"].pop("tenant_id", None)
-    assert _company(client, body)["company"] == "catbooks"
+    assert _company(client, body)["company"] == company_scope.NOBODY
 
 
 def test_unknown_company_is_not_rejected_and_warns_once(
@@ -79,12 +80,13 @@ def test_unknown_company_is_not_rejected_and_warns_once(
     assert len(warned) == 1
 
 
-def test_bad_tenant_value_falls_back_to_catbooks_with_warning(
+def test_bad_tenant_value_is_nobody_with_warning(
     client: TestClient, request_body: Any, caplog: pytest.LogCaptureFixture
 ) -> None:
+    """11/30: 형식이 틀린 회사 값은 캣북스가 아니라 회사 없음(`NOBODY`)."""
     with caplog.at_level(logging.WARNING, logger="ax.company_scope"):
         out = _company(client, request_body(tenant_id="Not A Company!"))
-    assert out["company"] == "catbooks"
+    assert out["company"] == company_scope.NOBODY
     assert any("맞지 않아" in r.getMessage() for r in caplog.records)
 
 
@@ -106,10 +108,18 @@ def test_visible_and_using_outside_and_inside_a_request() -> None:
         assert company_scope.visible("nubitour")
         assert not company_scope.visible("catbooks")
         assert not company_scope.visible("shop-demo")  # 별칭 = 캣북스
-        with company_scope.using(None):
-            assert company_scope.active() == "catbooks"
+        with company_scope.using(None):  # 11/30: 회사를 모르면 캣북스가 아니라 NOBODY
+            assert company_scope.active() == company_scope.NOBODY
+            assert company_scope.request_company() == company_scope.NOBODY
+            assert not company_scope.visible("catbooks")
         assert company_scope.active() == "nubitour"
     assert company_scope.active() is None
+    # 요청 회사(저장소 고르기)와 행의 주인 판정은 다르다: 요청을 모르면 NOBODY, 옛 행은 캣북스 것
+    assert company_scope.request_company() == company_scope.NOBODY
+    assert company_scope.request_company_of(None) == company_scope.NOBODY
+    assert company_scope.request_company_of("bad value!") == company_scope.NOBODY
+    assert company_scope.request_company_of("shop-demo") == "catbooks"
+    assert company_scope.owner_of_row(None) == company_scope.owner_of_row("shop-demo") == "catbooks"
 
 
 def test_scoped_wrapper_still_works() -> None:

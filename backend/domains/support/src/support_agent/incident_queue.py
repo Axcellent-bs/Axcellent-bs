@@ -56,7 +56,7 @@ def key_of(item: QueueItem) -> Key:
 
 def _here() -> str:
     """지금 요청 회사(요청 밖이면 캣북스)."""
-    return company_scope.scope_id(company_scope.active())
+    return company_scope.request_company()
 
 
 class IncidentQueueStore:

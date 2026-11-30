@@ -635,6 +635,7 @@ def test_shop_relay_follows_the_session_company(
     ]
 
 
+@pytest.mark.no_company_http
 def test_other_screen_paths_read_the_session_company(
     client: TestClient, people: dict[str, dict[str, str]]
 ) -> None:
@@ -656,8 +657,9 @@ def test_other_screen_paths_read_the_session_company(
         ]
 
     assert whose(people["nubi"]) == "nubi"
-    assert whose(people["cat"]) is None
-    assert whose() is None
+    # 11/30: 캣북스 세션은 캣북스를 명시해 걸고, 세션이 없으면 회사 없음(캣북스로 안 떨어짐)
+    assert whose(people["cat"]) == "catbooks"
+    assert whose() == company_scope.NOBODY
 
 
 def test_caller_company_must_match_the_path_company(client: TestClient, sites: Sites) -> None:
@@ -677,6 +679,7 @@ def test_caller_company_must_match_the_path_company(client: TestClient, sites: S
     assert get("/site-adapter/nubi/api/shop/products", "Bad Id") == 403
 
 
+@pytest.mark.no_company_http
 def test_caller_headers_follow_the_request_company() -> None:
     from ax_agent_template import company_scope
 

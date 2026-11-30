@@ -368,7 +368,7 @@ def _redraw(rid: str, company: str = "catbooks") -> AgentResult:
         await rr.wait_idle()
         return out
 
-    with company_scope.using(company):
+    with company_scope.using(company or company_scope.CATBOOKS):
         return asyncio.run(go())
 
 

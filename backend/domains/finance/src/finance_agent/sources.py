@@ -500,7 +500,7 @@ class LiveSources:
         토큰이 없으면 캣북스만 예전처럼 머리 없이 읽고, 다른 회사는 확인할 수 없음(None)이다.
         기억도 회사마다 따로다.
         """
-        company = company_scope.scope_id(company_scope.active())
+        company = company_scope.request_company()
         try:
             headers: dict[str, str] | None = tool_connections.company_agent_headers(company)
         except RuntimeError:

@@ -527,7 +527,7 @@ def request_tenant(env: Mapping[str, str] = os.environ) -> str:
     다른 회사면 그 회사 id(`collect_company`가 쓰는 값)."""
     from ax_agent_template import company_scope
 
-    cid = company_scope.scope_id(company_scope.active())
+    cid = company_scope.request_company()
     if cid == company_scope.CATBOOKS:
         return (env.get(TENANT_ENV) or TENANT_ID_DEFAULT).strip()
     return cid

@@ -441,7 +441,9 @@ def sales_tenant(given: str, meta: str | None) -> str | None:
     from ax_agent_template.companies import canonical_company_id
 
     want = canonical_company_id(given) or TENANT_ID_CATBOOKS
-    asked = canonical_company_id(meta) or TENANT_ID_CATBOOKS
+    from ax_agent_template.company_scope import NOBODY
+
+    asked = canonical_company_id(meta) or NOBODY  # 요청 회사를 모르면 캣북스가 아니다(11/30)
     if want == asked:
         return given
     if want == TENANT_ID_CATBOOKS:

@@ -57,7 +57,8 @@ from pydantic import BaseModel, Field
 from ax_agent_template.company_scope import scope_id
 from ax_dashboard_api import chat_remove, relay
 from ax_dashboard_api.auth import human_from_authorization, require_human
-from ax_dashboard_api.envelope import ApiError, ok, session_company
+from ax_dashboard_api.envelope import ApiError, ok
+from ax_dashboard_api.envelope import request_company as envelope_request_company
 
 DB_ENV = "AX_OFFICE_ROOM_DB"
 DEFAULT_HOURS = 24
@@ -469,9 +470,9 @@ async def remove_office_room(
 
 # ---------------------------------------------------------------- 11/23 대화방 정리
 def request_company() -> str:
-    """이 요청의 회사: 로그인 세션의 회사(세션이 없으면 캣북스). 총괄도 같은 세션 토큰으로 회사를
-    정하므로(`bind_company`) 총괄이 본 회사와 여기 적는 회사가 같다."""
-    return scope_id(session_company())
+    """이 요청의 회사: 로그인 세션의 회사(세션이 없으면 `NOBODY`, 11/30). 총괄도 같은 세션 토큰으로
+    회사를 정하므로(`bind_company`) 총괄이 본 회사와 여기 적는 회사가 같다."""
+    return envelope_request_company()
 
 
 async def _incident_status(room_id: str, authorization: str | None) -> str:

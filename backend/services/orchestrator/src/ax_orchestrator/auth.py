@@ -87,7 +87,8 @@ def _agent_company(authorization: str | None, x_company: str | None) -> str | No
         return None  # 토큰이 없으면 거절하지 않고 회사만 안 고른다(읽기는 예전 그대로)
     if _agent(token.strip()) is None:
         return None
-    return canonical_company_id(x_company.strip())
+    # 형식이 틀린 값은 캣북스가 아니라 없는 회사(11/30)
+    return canonical_company_id(x_company.strip()) or company_scope.NOBODY
 
 
 async def bind_company(
@@ -98,17 +99,19 @@ async def bind_company(
     """화면에서 온 요청이 로그인한 사람의 회사 기록만 보게 한다 (여러 회사 5단계).
 
     세션 토큰의 회사(`cid`)를 이 요청의 회사로 걸어 둔다. 세션이 없으면 검증된 에이전트 토큰이
-    실은 `X-AX-Company`(11/26). 공용 사람 토큰·토큰이 없는 요청은 회사를 정하지 않아 기본 회사
-    (catbooks) 기록을 본다(지금까지와 같다).
+    실은 `X-AX-Company`(11/26). 공용 사람 토큰·토큰이 없는 요청은 회사를 모르는 요청(`NOBODY`):
+    아무 회사 기록도 안 보인다. 기본 회사(캣북스)로 떨어지지 않는다(11/30).
     """
     cid = _session_company(authorization, x_ax_session) or _agent_company(
         authorization, x_ax_company
     )
-    if cid is None:
+    with company_scope.using(cid or _unnamed_company()):
         yield
-        return
-    with company_scope.using(cid):
-        yield
+
+
+def _unnamed_company() -> str:
+    """회사를 밝히지 않은 화면·HTTP 요청의 회사: 회사 없음(`NOBODY`, 11/30)."""
+    return company_scope.NOBODY
 
 
 def require_human(authorization: str | None = Header(default=None)) -> str:

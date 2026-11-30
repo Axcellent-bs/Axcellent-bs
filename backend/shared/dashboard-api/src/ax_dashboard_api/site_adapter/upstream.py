@@ -91,7 +91,7 @@ def saved_token() -> str:
         token = (adapter_dir() / TOKEN_FILE).read_text(encoding="utf-8").strip()
     except OSError:
         token = ""
-    if token or company_scope.scope_id(company_scope.active()) != company_scope.CATBOOKS:
+    if token or company_scope.request_company() != company_scope.CATBOOKS:
         return token
     return os.getenv(TOKEN_ENV, "").strip()
 
@@ -162,7 +162,7 @@ async def fetch_all(
     """자원 하나를 끝까지 읽는다. (원본 행들, 최대 쪽 수에서 멈췄는지)."""
     url = base_url() + res.path
     # 회사를 키에 넣는다: 두 회사가 같은 주소를 써도 키·짝이 다르면 응답을 나누지 않는다
-    key = (f"{company_scope.scope_id(company_scope.active())}|{url}", since)
+    key = (f"{company_scope.request_company()}|{url}", since)
     hit = _cache.get(key)
     if hit and time.monotonic() - hit[0] < _cache_seconds():
         return list(hit[1]), hit[2]

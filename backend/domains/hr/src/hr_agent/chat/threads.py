@@ -42,7 +42,7 @@ def _mine() -> tuple[str, tuple[str, ...]]:
 
     회사를 모르면(공용 토큰·캣북스 세션) 캣북스. 캣북스는 다른 회사로 등록된 줄만 빼고 본다
     (예전 줄은 회사 값이 기본값·형식이 다른 값이라 예전처럼 캣북스 것으로 둔다)."""
-    cid = company_scope.scope_id(company_scope.active())
+    cid = company_scope.request_company()
     if cid == company_scope.CATBOOKS:
         others = tuple(c for c in company_ids() if c != company_scope.CATBOOKS)
         if not others:
@@ -53,7 +53,7 @@ def _mine() -> tuple[str, tuple[str, ...]]:
 
 def _tenant_value() -> str:
     """새 대화에 적을 회사 값. 캣북스는 예전 값(shop-demo) 그대로."""
-    cid = company_scope.scope_id(company_scope.active())
+    cid = company_scope.request_company()
     return TENANT_ID_DEFAULT if cid == company_scope.CATBOOKS else cid
 
 
@@ -118,7 +118,7 @@ def remove(svc: Services, thread_id: str, by: str) -> bool:
 def _id_suffix() -> str:
     """다른 회사 대화 번호 뒤에 회사를 붙인다(회사마다 파일이 따로라 번호가 겹치지 않게, 11/25).
     캣북스는 예전 번호 그대로."""
-    cid = company_scope.scope_id(company_scope.active())
+    cid = company_scope.request_company()
     return "" if cid == company_scope.CATBOOKS else f"-{cid}"
 
 

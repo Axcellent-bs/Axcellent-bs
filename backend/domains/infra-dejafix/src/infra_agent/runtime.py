@@ -129,7 +129,7 @@ class Runtime:
     def save_diagnosis(self, context_id: str, diag: Diagnosis) -> None:
         """진단을 저장하면서 지금 요청의 회사 칸을 같이 적는다(회사 없음은 캣북스 칸)."""
         self.diagnoses[context_id] = diag
-        self.diagnosis_scopes[context_id] = company_scope.scope_id(company_scope.active())
+        self.diagnosis_scopes[context_id] = company_scope.request_company()
 
     def _diagnosis_scope(self, context_id: str) -> str:
         return self.diagnosis_scopes.get(context_id, company_scope.CATBOOKS)
@@ -139,7 +139,7 @@ class Runtime:
         diag = self.diagnoses.get(context_id)
         if diag is None or company_scope.is_nobody():  # 11/30: 회사를 모르면 없음
             return None
-        if self._diagnosis_scope(context_id) != company_scope.scope_id(company_scope.active()):
+        if self._diagnosis_scope(context_id) != company_scope.request_company():
             return None
         return diag
 

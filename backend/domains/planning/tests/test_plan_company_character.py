@@ -254,6 +254,7 @@ def _marketing_brief(answer: Any, timeout: float = 30.0) -> tuple[ext.MarketingB
     return ext.MarketingBrief(caller=call, timeout=timeout), tenants
 
 
+@pytest.mark.no_company_http  # 요청 밖(의뢰 흐름 뒤)을 시험한다
 def test_relay_without_a_request_company_reads_the_record_of_the_proposal_company() -> None:
     assert ext.company_scope.active() is None  # 의뢰 흐름 뒤(요청 밖)
     client, tenants = _marketing_brief("sheet")
@@ -280,6 +281,7 @@ def test_timeout_is_read_failed_with_the_reason_in_the_log(
     assert "read_failed" in line and "초 안에 응답 없음" in line
 
 
+@pytest.mark.no_company_http  # 요청 밖(의뢰 흐름 뒤)을 시험한다
 def test_record_of_another_company_is_not_read(caplog: pytest.LogCaptureFixture) -> None:
     client, tenants = _marketing_brief("not_found")  # 마케팅이 그 회사 폴더에 없다고 답함
     with caplog.at_level("WARNING", logger="ax.planning"):

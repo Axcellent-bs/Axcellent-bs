@@ -49,7 +49,7 @@ def _meta(tenant: str) -> RequestMeta:
 
 
 def _record(company: str) -> tuple[str, dict[str, Any]]:
-    with company_scope.using(company):
+    with company_scope.using(company or company_scope.CATBOOKS):
         rid = cr.store().add_sheet(M.SHEET, None, None)
         return rid, cr.store().get(rid) or {}
 
@@ -67,7 +67,7 @@ def _ensure(env: dict[str, Any], company: str, rid: str, rec: dict[str, Any]) ->
 
 
 def _sheet_part(company: str, rid: str) -> dict[str, Any]:
-    with company_scope.using(company):
+    with company_scope.using(company or company_scope.CATBOOKS):
         return cr.store().get_render(rid).get("sheet_image") or {}
 
 

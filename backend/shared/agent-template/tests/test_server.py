@@ -48,14 +48,16 @@ def test_missing_tenant_id_passes_with_default_company(client, request_body, mon
     assert client.post("/a2a", json=body).json()["status"] == "completed"
 
 
-def test_missing_tenant_id_uses_resolver_override(client, request_body, monkeypatch) -> None:
+def test_missing_tenant_id_is_no_company_not_the_default(client, request_body, monkeypatch) -> None:
+    """11/30: 회사 칸이 없으면 기본 회사(`AX_DEFAULT_COMPANY`)로 채우지 않고 회사 없음으로 받는다
+    (받는 회사는 `test_company_scope`가 본다)."""
+    from ax_agent_template import company_scope
+
     monkeypatch.setenv("AX_DEFAULT_COMPANY", "nubi")
-    seen: list[str] = []
-    monkeypatch.setattr(server, "default_company_id", lambda: seen.append("x") or "nubi")
     body = request_body()
     body["meta"].pop("tenant_id", None)
     assert client.post("/a2a", json=body).json()["status"] == "completed"
-    assert seen == ["x"]
+    assert server._missing_tenant() == company_scope.NOBODY
 
 
 def test_empty_tenant_id_is_still_rejected(client, request_body) -> None:

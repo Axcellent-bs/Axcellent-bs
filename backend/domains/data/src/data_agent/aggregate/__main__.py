@@ -114,11 +114,9 @@ def _each(targets, args, env, run) -> int:  # noqa: ANN001
         if len(targets) > 1:
             print(f"== {_label(tenant, scope)} ==", flush=True)
         try:
-            if scope is None:
+            # 캣북스 차례(scope None)도 캣북스를 명시해 건다(11/30: 범위 없음 = 회사 없음)
+            with company_scope.using(scope or company_scope.CATBOOKS):
                 code = run(tenant, args, env)
-            else:
-                with company_scope.using(scope):
-                    code = run(tenant, args, env)
         except Exception as error:  # noqa: BLE001 - 한 회사 오류가 다른 회사를 막지 않게
             print(f"[aggregate] {_label(tenant, scope)} 실패: {type(error).__name__}: {error}",
                   flush=True)  # fmt: skip

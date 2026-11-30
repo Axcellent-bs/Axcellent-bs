@@ -75,6 +75,7 @@ def _catbooks_deploy(runtime: Runtime) -> None:
     runtime.history.replace_service("shop-api", [_run("1", "v3.0.1", 5)], tool="github_actions")
 
 
+@pytest.mark.no_company_http
 def test_nubi_screen_does_not_see_catbooks_deploys(runtime: Runtime) -> None:
     _catbooks_deploy(runtime)
     nubi = _get({**DASHBOARD, "X-AX-Company": NUBI})

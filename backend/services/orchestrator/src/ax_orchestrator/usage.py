@@ -18,6 +18,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from ax_agent_template.companies import canonical_company_id
+from ax_agent_template.company_scope import NOBODY
 from ax_contracts.schemas import AgentRequest, AgentResult, TaskStatus
 from ax_contracts.schemas.common import TENANT_ID_CATBOOKS
 from ax_orchestrator.models import iso, now
@@ -178,6 +179,6 @@ class RecordingCaller:
                     outcome=outcome,
                     context_id=req.meta.context_id,
                     idempotency_key=req.meta.idempotency_key,
-                    company=canonical_company_id(req.meta.tenant_id) or TENANT_ID_CATBOOKS,
+                    company=canonical_company_id(req.meta.tenant_id) or NOBODY,
                 )
             )

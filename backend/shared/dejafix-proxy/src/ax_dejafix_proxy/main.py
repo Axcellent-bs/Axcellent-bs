@@ -225,7 +225,7 @@ def create_app(client: httpx.AsyncClient | None = None) -> FastAPI:
 
     def session_for(target: Target, guarded: bool = False, company: str = "") -> DejaFixSession:
         """회사마다 세션(로그인 토큰)을 따로 둔다. 대상·계정·비밀번호가 바뀌면 새로 만든다."""
-        key = company or company_scope.CATBOOKS
+        key = company or company_scope.NOBODY
         held = state.get(key)
         if held is not None and held[0] == target:
             return held[1]
@@ -370,7 +370,7 @@ def create_app(client: httpx.AsyncClient | None = None) -> FastAPI:
             ):
                 return _error(422, "VALIDATION_ERROR", "Zabbix 주소·토큰 형식이 맞지 않아요")
             body = {"url": url, "token": token, "verify_tls": verify}
-        key = company or company_scope.CATBOOKS
+        key = company or company_scope.NOBODY
         session = admin_session((target[0], user, password), key)
         try:
             upstream = await session.send("GET", "/api/settings/zabbix")
