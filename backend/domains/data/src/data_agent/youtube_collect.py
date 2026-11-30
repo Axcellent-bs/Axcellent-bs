@@ -552,8 +552,15 @@ async def measure_videos(
 async def measure_instagram_videos(
     env: Mapping[str, str], now: datetime | None = None, graph: object | None = None
 ) -> int:
-    """video_performance 추적 목록의 인스타 영상 중 잴 시점이 된 것만, 우리 게시 계정을 한 번 읽어
-    잰다 (Instagram Graph 하루 상한·장부 그대로). 잰 값 수. 문제는 한 줄 남기고 계속."""
+    """video_performance 추적 목록의 인스타 영상 중 잴 시점이 된 것만, 회사마다 그 회사 게시 계정을
+    한 번 읽어 잰다 (Instagram Graph 하루 상한·장부 그대로, 그래프는 한 번만 만든다). 잰 값 수.
+
+    11/30: 수집기에는 회사가 없어(NOBODY) `measure_due`가 영상 0개로 조용히 끝났다. 인스타 영상이
+    등록된 회사마다 회사 범위(data·요청) 안에서 부른다. 게시 계정(publish_username)이 회사 설정이라
+    다른 회사에는 설치 환경변수(캣북스 설정 파일)를 넘기지 않는다. 한 회사가 실패해도 다음 회사는
+    돈다. 문제·게시 계정 없음은 회사마다 한 줄."""
+    from ax_agent_template import company_scope as request_scope
+    from data_agent import company_scope
     from data_agent.connectors.instagram_graph import InstagramGraph
     from data_agent.skills import instagram_video
     from data_agent.skills import video_performance as vp
@@ -562,19 +569,32 @@ async def measure_instagram_videos(
     if str(path) != ":memory:" and not Path(path).is_file():
         return 0  # 등록된 영상이 없다
     store = vp.VideoStore(path)
+    at = now or datetime.now(UTC)
+    total = 0
     try:
-        saved, problems = await instagram_video.measure_due(
-            store, graph or InstagramGraph(env), env, now or datetime.now(UTC)
-        )
-    except Exception as error:  # 성과 측정이 실패해도 수집은 계속
-        print(f"[video] 인스타 성과 측정 실패 ({type(error).__name__})", flush=True)
-        return 0
+        companies = store.tenants("instagram")
+        if companies and graph is None:
+            graph = InstagramGraph(env)
+        for cid in companies:
+            own = env if cid == company_scope.CATBOOKS else {
+                k: v for k, v in env.items() if k != instagram_video.TENANT_CONFIG_ENV
+            }  # fmt: skip
+            try:
+                with request_scope.using(cid), company_scope.using(cid):
+                    if not instagram_video.publish_username(own):
+                        print(f"[video] 인스타 성과 {cid}: 게시 계정 없음", flush=True)
+                        continue
+                    saved, problems = await instagram_video.measure_due(store, graph, own, at)
+            except Exception as error:  # 한 회사 측정이 실패해도 다음 회사·수집은 계속
+                print(f"[video] 인스타 성과 {cid}: 측정 실패 ({type(error).__name__})", flush=True)
+                continue
+            total += saved
+            if saved or problems:
+                print(f"[video] 인스타 성과 {cid}: 시점 값 {saved}개"
+                      + (f", {'; '.join(problems)}" if problems else ""), flush=True)  # fmt: skip
     finally:
         store.close()
-    if saved or problems:
-        print(f"[video] 인스타 성과 시점 값 {saved}개" + (f", {'; '.join(problems)}" if problems
-                                                    else ""), flush=True)  # fmt: skip
-    return saved
+    return total
 
 
 async def collect_ads(env: Mapping[str, str], now: datetime | None = None) -> int:
