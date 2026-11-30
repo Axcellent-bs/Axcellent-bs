@@ -60,6 +60,19 @@ def test_missing_tenant_id_is_no_company_not_the_default(client, request_body, m
     assert server._missing_tenant() == company_scope.NOBODY
 
 
+def test_missing_tenant_id_reaches_handler_as_no_company(client, request_body) -> None:
+    """11/30 회귀: 키가 없으면 계약 기본값(shop-demo)이 meta에 채워져, meta.tenant_id로
+    회사를 고르는 핸들러(판매 skill)는 캣북스 기록을 읽고 카탈로그는 회사 없음(공통)으로
+    골랐다. 핸들러도 회사 없음을 본다."""
+    from ax_agent_template import company_scope
+
+    body = request_body()
+    body["meta"].pop("tenant_id", None)
+    assert client.post("/a2a", json=body).json()["meta"]["tenant_id"] == company_scope.NOBODY
+    sent = request_body(tenant_id="shop-demo")
+    assert client.post("/a2a", json=sent).json()["meta"]["tenant_id"] == "shop-demo"
+
+
 def test_empty_tenant_id_is_still_rejected(client, request_body) -> None:
     body = request_body()
     body["meta"]["tenant_id"] = ""

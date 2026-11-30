@@ -66,6 +66,9 @@ def _request_body(
             "token": token,
             "path": path or [],
             "deadline": deadline.isoformat(),
+            # 실제 호출(`call_agent`)은 늘 회사 칸을 싣는다. 키가 없는 요청은 회사 없음(11/30)이라
+            # 캣북스 요청을 흉내 내는 시험은 캣북스 값을 명시한다. 키 없는 길은 pop해서 따로 본다
+            "tenant_id": "shop-demo",
             **meta_extra,
         },
         "skill": skill,

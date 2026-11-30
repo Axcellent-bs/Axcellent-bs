@@ -338,6 +338,12 @@ def create_agent_app(card: AgentCard, handlers: Mapping[str, Handler]) -> FastAP
             request = AgentRequest.model_validate(raw)
         except ValidationError as exc:
             return _bad_request("INVALID_REQUEST", str(exc))
+        if "tenant_id" not in meta_raw and company_scope.is_nobody(tenant_raw):
+            # 키가 없으면 계약 기본값(shop-demo = 캣북스)이 채워진다. 핸들러가
+            # meta.tenant_id로 회사를 고르는 곳(판매 skill 등)도 캣북스로 떨어지지 않게
+            # 걸린 회사(NOBODY)와 맞춘다(11/30)
+            meta = request.meta.model_copy(update={"tenant_id": tenant_raw})
+            request = request.model_copy(update={"meta": meta})
 
         token, via = resolve_token(request.meta.token, http_request.headers.get("authorization"))
         if token != request.meta.token:

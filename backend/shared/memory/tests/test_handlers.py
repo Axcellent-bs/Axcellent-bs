@@ -32,6 +32,8 @@ def _body(
         "context_id": CTX,
         "token": token,
         "deadline": (datetime.now(UTC) + timedelta(seconds=30)).isoformat(),
+        # 실제 호출처럼 회사 칸을 싣는다. 키가 없으면 회사 없음(11/30)이라 아무것도 안 보인다
+        "tenant_id": "shop-demo",
     }
     if key:
         meta["idempotency_key"] = key
