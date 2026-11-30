@@ -242,13 +242,33 @@ def test_channel_and_ad_account_slots_are_empty_until_a_person_fills_them(name: 
     assert raw["ads"] == {"google_customer_id": "", "meta_ad_account_id": ""}
 
 
-def test_an_empty_publish_username_skips_that_source(monkeypatch: pytest.MonkeyPatch) -> None:
-    """누비투어 [instagram] publish_username 자리는 빈 값: 인스타 성과는 건너뛴다
-    (None = 게시 계정 없음)."""
+def test_publish_username_is_read_per_company() -> None:
+    """회사마다 [instagram] publish_username을 읽는다
+    (누비투어 nubitour_lab · 캣북스 catbooks.lab)."""
     from data_agent.skills import instagram_video
 
     nubi = (TENANTS / "nubi" / "tenant.toml").as_posix()
-    assert _raw("nubi")["instagram"] == {"publish_username": ""}
-    assert instagram_video.publish_username({"DATA_TENANT_CONFIG": nubi}) is None
+    assert _raw("nubi")["instagram"] == {"publish_username": "nubitour_lab"}
+    assert instagram_video.publish_username({"DATA_TENANT_CONFIG": nubi}) == "nubitour_lab"
     cat = (TENANTS / "catbooks" / "tenant.toml").as_posix()
     assert instagram_video.publish_username({"DATA_TENANT_CONFIG": cat}) == "catbooks.lab"
+
+
+def test_an_empty_publish_username_skips_that_source(tmp_path: Path) -> None:
+    """publish_username이 빈 값이면 인스타 성과는 건너뛴다(None = 게시 계정 없음)."""
+    import tomllib
+
+    from data_agent.skills import instagram_video
+
+    # 누비투어 설정을 그대로 복사하고 [instagram] publish_username만 비운다 (파싱 경로는 같게)
+    source = (TENANTS / "nubi" / "tenant.toml").read_text(encoding="utf-8")
+    filled = 'publish_username = "nubitour_lab"'
+    assert source.count(filled) == 1
+    path = tmp_path / "tenant.toml"
+    path.write_text(source.replace(filled, 'publish_username = ""'), encoding="utf-8")
+    raw = tomllib.loads(path.read_text(encoding="utf-8"))
+    assert raw["instagram"] == {"publish_username": ""}
+    assert {k: v for k, v in raw.items() if k != "instagram"} == {
+        k: v for k, v in _raw("nubi").items() if k != "instagram"
+    }  # 다른 칸은 그대로
+    assert instagram_video.publish_username({"DATA_TENANT_CONFIG": path.as_posix()}) is None
