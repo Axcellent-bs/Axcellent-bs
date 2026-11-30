@@ -30,7 +30,9 @@ from ax_orchestrator.request_tasks import TASKS, TaskDef
 log = logging.getLogger("orchestrator.request_classifier")
 
 PROMPT_VERSION = "v1"
-CONFIDENCE_MIN = 0.6  # 이보다 낮으면 되묻는다. 시험(17번)에서 문장 샘플로 조정한다
+# 이보다 낮으면 되묻는다. 지시문의 "뜻이 분명하면 0.8 이상"과 같은 선이다(같이 바꾼다).
+# 근거와 한계: docs/notes/orchestrator/request-classification-eval.md
+CONFIDENCE_MIN = 0.8
 CLASSIFY_TIMEOUT_SEC = 45
 MAX_REASON = 200
 MAX_QUESTION = 200

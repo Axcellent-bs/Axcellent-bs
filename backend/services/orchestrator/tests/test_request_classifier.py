@@ -10,6 +10,7 @@ from ax_orchestrator.request_classifier import (
     DEFAULT_QUESTION,
     MAX_REASON,
     Classification,
+    build_prompt,
     classify,
     decide,
 )
@@ -59,6 +60,17 @@ def test_low_confidence_asks_back_with_the_task_label() -> None:
     assert d.outcome == "clarify"
     assert "매출 분석" in d.clarify
     assert decide(req("sales_analysis", confidence=CONFIDENCE_MIN)).outcome == "task"
+
+
+def test_threshold_follows_the_clear_line_in_the_prompt() -> None:
+    """기준값 0.8은 지시문의 "뜻이 분명하면 0.8 이상"과 같은 선이다. 실제 LLM 시험에서
+    되물었어야 하는 "영상 만들어 줘"는 0.7, 맞게 정한 일 의뢰는 0.82 이상이었다
+    (`request-classification-eval.md`)."""
+    assert decide(req("promo_video", confidence=0.7)).outcome == "clarify"
+    assert decide(req("promo_video", confidence=0.79)).outcome == "clarify"
+    assert decide(req("promo_video", confidence=0.8)).outcome == "task"
+    assert decide(req("promo_video", confidence=0.82)).outcome == "task"
+    assert f"뜻이 분명하면 {CONFIDENCE_MIN} 이상" in build_prompt()
 
 
 def test_question_unsafe_and_unclear() -> None:
