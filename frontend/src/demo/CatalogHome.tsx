@@ -130,12 +130,12 @@ export default function CatalogHome() {
           <h2 className="text-2xl font-bold tracking-tight">설치 방식</h2>
           <ul className="grid gap-4 md:grid-cols-3">
             <li className="rounded-2xl bg-surface p-5 ring-1 ring-ink-100">
-              <p className="font-semibold">회사 서버에 설치</p>
-              <p className="mt-1 text-sm text-ink-700">AXcellent는 프로그램만 드려요. 서버도 데이터도 회사 것이에요.</p>
+              <p className="font-semibold">회사별로 나뉜 공간</p>
+              <p className="mt-1 text-sm text-ink-700">회사마다 데이터와 AI 기억을 따로 둬요. 다른 회사와 섞이지 않아요.</p>
             </li>
             <li className="rounded-2xl bg-surface p-5 ring-1 ring-ink-100">
-              <p className="font-semibold">사내망에서만 열림</p>
-              <p className="mt-1 text-sm text-ink-700">외부 접근은 막혀 있어요. PC와 서버는 사내 IP로만 연결해요.</p>
+              <p className="font-semibold">회사 감시 서버와 연결</p>
+              <p className="mt-1 text-sm text-ink-700">회사가 쓰는 Zabbix를 연결하면 장애를 AI가 함께 살펴요.</p>
             </li>
             <li className="rounded-2xl bg-surface p-5 ring-1 ring-ink-100">
               <p className="font-semibold">회사 서비스와 연결</p>
