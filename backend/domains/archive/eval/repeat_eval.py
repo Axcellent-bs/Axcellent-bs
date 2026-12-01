@@ -35,6 +35,7 @@ from archive_agent.case_memory.service import find_similar_cases, record_resolut
 from archive_agent.config import ArchiveSettings  # noqa: E402
 from archive_agent.retrieval.cards import build_dense_search  # noqa: E402
 from archive_agent.services import build_services  # noqa: E402
+from ax_agent_template import company_scope  # noqa: E402
 from ax_contracts.schemas import AgentRequest, FindSimilarCasesOutput  # noqa: E402
 
 PAY, SLOW, REFUND = (
@@ -223,4 +224,6 @@ async def main() -> None:
         print(r["truth"], r["source"], r["query"][:34], "->", r["top3"])
 
 
-asyncio.run(main())
+# 서버를 거치지 않아 회사를 걸어 주는 곳이 없다. 안 걸면 방금 쓴 카드를 다시 읽지 못한다(11/30)
+with company_scope.using(company_scope.CATBOOKS):
+    asyncio.run(main())

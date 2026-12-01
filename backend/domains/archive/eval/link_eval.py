@@ -30,6 +30,7 @@ from archive_agent.retrieval.cards import build_dense_search  # noqa: E402
 from archive_agent.retrieval.duplicates import SameDecisionJudge, TitleSuggester  # noqa: E402
 from archive_agent.services import build_services  # noqa: E402
 from archive_agent.util import similarity  # noqa: E402
+from ax_agent_template import company_scope  # noqa: E402
 from ax_agent_template.llm import LLMClient, LLMSettings  # noqa: E402
 from ax_contracts.schemas import AgentRequest  # noqa: E402
 
@@ -279,4 +280,6 @@ async def main() -> None:
     )
 
 
-asyncio.run(main())
+# 서버를 거치지 않아 회사를 걸어 주는 곳이 없다. 안 걸면 방금 쓴 카드를 다시 읽지 못한다(11/30)
+with company_scope.using(company_scope.CATBOOKS):
+    asyncio.run(main())
