@@ -31,6 +31,7 @@ from archive_agent.retrieval.cards import build_dense_search  # noqa: E402
 from archive_agent.services import build_services, set_services  # noqa: E402
 from ax_agent_template.llm import LLMClient, LLMSettings  # noqa: E402
 from ax_contracts.schemas import CheckPlanOutput  # noqa: E402
+from ax_contracts.schemas.common import TENANT_ID_CATBOOKS  # noqa: E402
 
 REJECTED_IDS = {"gold_A1_05", "gold_A4_01", "gold_A4_03", "gold_A4_05", "gold_A6_03"}
 SAMPLES = 10
@@ -40,6 +41,8 @@ def _body(skill: str, inp: dict, key: str, ctx: str) -> dict:
     return {
         "meta": {
             "context_id": ctx,
+            # 서버는 요청의 이 칸으로 회사를 건다. 없으면 회사를 몰라 아무 카드도 안 보인다(11/30)
+            "tenant_id": TENANT_ID_CATBOOKS,
             "token": "mock:planning",
             "path": [],
             "deadline": (datetime.now(UTC) + timedelta(seconds=60)).isoformat(),
