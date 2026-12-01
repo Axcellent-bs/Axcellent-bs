@@ -3,6 +3,8 @@ import { Link } from "react-router";
 import { KeyframePairs } from "@/components/marketing/KeyframePairs";
 import { SheetBoard } from "@/components/marketing/SheetBoard";
 import { ChatReviewDecision } from "@/components/office/ChatReviewDecision";
+import { RenderImage } from "@/components/office/CreativeChatCard";
+import { renderPending, renderTab } from "@/lib/creativeCardView";
 import { PlanVersions } from "@/components/planning/PlanChecks";
 import { framesOf } from "@/lib/keyframes";
 import { StoryboardView } from "@/components/marketing/StoryboardMaker";
@@ -17,7 +19,8 @@ import type { VideoPlanView } from "@/lib/videoPlan";
 import type { WorkRequestRow } from "@/lib/workRequests";
 
 // 대화방 의뢰 진행 카드의 [이미지 시트][스토리보드] · 영상 승인 대기 (홍보 영상 의뢰, 11/23 시안 ②).
-// - 의뢰의 제작 기록(CR-…) = 영상 준비 단계 결과 번호. 있으면 대화방 안 패널에 마케팅 1:1과 같은 SheetBoard·StoryboardView
+// - 의뢰의 제작 기록(CR-…) = 영상 준비 단계 결과 번호. 있으면 대화방 안 패널에 마케팅 1:1·제작 기록과 같은 그림을 보여 준다
+//   (12/01) Higgsfield가 그린 캐릭터 시트·스토리보드 그림이 있으면 그 그림 먼저, 없거나 만드는 중이면 배치판·콘티 칸
 // - 제작 기록이 없는 의뢰(캐릭터 없이)는 [스토리보드]만 두고, 기획 제작안 장면 글을 칸으로 보여 준다(그림 없음)
 // - "영상 승인 대기"면 [승인 화면 열기] + 카드 안 승인·거절(ChatReviewDecision, 11/26). 요청한 본인 승인은 안전 장치가 막는다
 
@@ -51,7 +54,9 @@ function Panel({ recordId, plan, tab, setTab, version }: {
   }, [recordId, version, nonce]);
   const keyframes = rec?.render?.keyframes;
   const keyframed = framesOf(keyframes).length > 0;
-  const drawing = framesOf(keyframes).some((f) => f.status === "running");
+  const drawing = framesOf(keyframes).some((f) => f.status === "running") || renderPending(rec?.render?.sheet_image, rec?.render?.board_image);
+  const sheetTab = renderTab(rec?.render?.sheet_image);
+  const boardTab = renderTab(rec?.render?.board_image);
   useEffect(() => {
     if (!drawing) return;
     const t = window.setTimeout(() => setNonce((n) => n + 1), KEYFRAME_POLL_MS);
@@ -74,10 +79,14 @@ function Panel({ recordId, plan, tab, setTab, version }: {
         {recordId && !!rec?.render?.plan_review && <div className="mb-2"><PlanVersions raw={rec.render.plan_review} /></div>}
         {recordId && error && <p className="text-xs text-red-700">{error}</p>}
         {recordId && !rec && !error && <p className="animate-pulse text-xs text-ink-500">이미지 시트를 불러오는 중…</p>}
-        {recordId && rec && tab === "sheet" && <SheetBoard r={rec.sheet} thumb={thumbSrc(rec.thumbnail_base64)} />}
-        {recordId && rec && tab === "storyboard" && (rec.storyboard
-          ? <StoryboardView r={rec.storyboard} onRedraw={async () => { await redrawBoardImage(rec.record_id); }} />
-          : <p className="text-xs text-ink-500">스토리보드를 아직 붙이지 않았어요</p>)}
+        {recordId && rec && tab === "sheet" && (sheetTab.show === "image"
+          ? <RenderImage recordId={rec.record_id} part="sheet_image" version={sheetTab.version} label="캐릭터 시트" />
+          : <SheetBoard r={rec.sheet} thumb={thumbSrc(rec.thumbnail_base64)} />)}
+        {recordId && rec && tab === "storyboard" && (boardTab.show === "image"
+          ? <RenderImage recordId={rec.record_id} part="board_image" version={boardTab.version} label="스토리보드 그림" />
+          : rec.storyboard
+            ? <StoryboardView r={rec.storyboard} onRedraw={async () => { await redrawBoardImage(rec.record_id); }} />
+            : <p className="text-xs text-ink-500">스토리보드를 아직 붙이지 않았어요</p>)}
         {recordId && rec && tab === "keyframes" && (
           <KeyframePairs recordId={recordId} state={keyframes} scenes={rec.storyboard?.plan_scenes}
             videoStatus={rec.render?.video?.status} summary={rec.render?.video?.summary} speed={rec.render?.video?.summary?.speed}
