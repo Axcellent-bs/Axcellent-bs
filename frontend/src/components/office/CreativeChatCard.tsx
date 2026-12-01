@@ -103,8 +103,8 @@ function TabChipView({ chip }: { chip: TabChip }) {
   return <span className={`chip ml-2 py-0 text-[11px] ${CHIP_TONE[chip.tone]}`}>{chip.label}</span>;
 }
 
-/** 제작 기록에 저장된 Higgsfield 그림 (제작 기록 화면과 같은 주소·사람 토큰 읽기) */
-function RenderImage({ recordId, part, version, label }: { recordId: string; part: RenderPartKey; version: string | null; label: string }) {
+/** 제작 기록에 저장된 Higgsfield 그림 (제작 기록 화면과 같은 주소·사람 토큰 읽기). 대화방 의뢰 카드(RequestCreative)도 쓴다 */
+export function RenderImage({ recordId, part, version, label }: { recordId: string; part: RenderPartKey; version: string | null; label: string }) {
   const { src, failed } = useAuthedMedia(assetUrl(recordId, part, version));
   return src
     ? <img src={src} alt={`${label} (Higgsfield, AI 생성)`} className="w-full rounded-xl ring-1 ring-ink-100" />
