@@ -7,7 +7,13 @@ import { issueKey } from './company'
 // 데모라 결제·메일은 실제로 하지 않고, 인증 코드는 화면에 보여 준다.
 const WORDMARK = `${import.meta.env.BASE_URL}axcellent-wordmark.webp`
 const STAGES = ['플랜·회사 정보', '이메일 인증', '결제', '키 발급'] as const
-const PLAN = { name: '조직 플랜', price: 990_000, seats: 50, features: ['AI 서비스 13개 중 필요한 것만 켜기', '사내 설치 · 외부 접근 차단', '관리자 계정 + 일반회원 50명', 'DejaFix 인프라 감시 포함'] }
+// 요금: 조직 플랜 월 9,900원, 홍보 영상 생성까지 쓰면 월 49,900원(최종발표 BM 기준, 데모라 실제 결제는 없다)
+const PLAN = { name: '조직 플랜', seats: 50, features: ['AI 서비스 13개 중 필요한 것만 켜기', '사내 설치 · 외부 접근 차단', '관리자 계정 + 일반회원 50명', 'DejaFix 인프라 감시 포함'] }
+const OPTIONS = [
+  { id: 'base', label: '기본', price: 9_900, desc: '장애 대응 · 고객지원 · 데이터 분석 · 기획' },
+  { id: 'video', label: '영상 포함', price: 49_900, desc: '기본 + 마케팅 홍보 영상 생성' },
+] as const
+type OptionId = (typeof OPTIONS)[number]['id']
 const PAYMENTS = ['법인카드', '계좌이체', '세금계산서 발행 후 납부'] as const
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const won = (n: number) => `₩${n.toLocaleString('ko-KR')}`
@@ -17,6 +23,9 @@ export default function PlanPurchase() {
   const [form, setForm] = useState({ company: '', name: '', email: '' })
   const [code, setCode] = useState('')
   const [sent, setSent] = useState('')
+  const [optionId, setOptionId] = useState<OptionId>('base')
+  const option = OPTIONS.find((o) => o.id === optionId) ?? OPTIONS[0]
+  const planLabel = `${PLAN.name}(${option.label})`
   const [payment, setPayment] = useState<(typeof PAYMENTS)[number]>(PAYMENTS[0])
   const [key, setKey] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
@@ -34,7 +43,7 @@ export default function PlanPurchase() {
     }
     if (stage === 1 && code.trim() !== sent) return setError('인증 코드가 맞지 않습니다.')
     if (stage === 2) {
-      try { setKey((await issueKey(`${form.company.trim()} · ${PLAN.name} · ${form.email.trim()}`)).key) } catch (x) { return setError((x as Error).message) }
+      try { setKey((await issueKey(`${form.company.trim()} · ${planLabel} · ${form.email.trim()}`)).key) } catch (x) { return setError((x as Error).message) }
     }
     setError(null)
     setStage((s) => s + 1)
@@ -69,15 +78,28 @@ export default function PlanPurchase() {
           {stage < 3 && (
             <div className="flex items-baseline justify-between gap-3 rounded-xl bg-app px-4 py-3">
               <div>
-                <p className="font-semibold">{PLAN.name}</p>
+                <p className="font-semibold">{planLabel}</p>
                 <p className="text-xs text-ink-500">관리자 1 + 일반회원 {PLAN.seats}명</p>
               </div>
-              <p className="text-lg font-semibold">{won(PLAN.price)}<span className="text-xs font-normal text-ink-500"> / 월</span></p>
+              <p className="text-lg font-semibold">{won(option.price)}<span className="text-xs font-normal text-ink-500"> / 월</span></p>
             </div>
           )}
 
           {stage === 0 && (
             <form onSubmit={next} className="space-y-3">
+              <fieldset className="grid gap-2 sm:grid-cols-2">
+                <legend className="sr-only">요금 선택</legend>
+                {OPTIONS.map((o) => (
+                  <label key={o.id} className={`flex cursor-pointer flex-col gap-1 rounded-xl border px-3 py-2 text-sm ${o.id === optionId ? 'border-ink-900 bg-app' : 'border-ink-100'}`}>
+                    <span className="flex items-center gap-2">
+                      <input type="radio" name="option" checked={o.id === optionId} onChange={() => setOptionId(o.id)} />
+                      <span className="font-medium">{o.label}</span>
+                      <span className="ml-auto font-semibold">{won(o.price)}<span className="text-xs font-normal text-ink-500"> / 월</span></span>
+                    </span>
+                    <span className="text-xs text-ink-500">{o.desc}</span>
+                  </label>
+                ))}
+              </fieldset>
               <ul className="grid gap-1 text-sm text-ink-700 sm:grid-cols-2">
                 {PLAN.features.map((f) => <li key={f}>✓ {f}</li>)}
               </ul>
@@ -122,7 +144,7 @@ export default function PlanPurchase() {
                 ))}
               </fieldset>
               <div className="flex items-center gap-2">
-                <button className="btn-primary px-5">{won(PLAN.price)} 결제</button>
+                <button className="btn-primary px-5">{won(option.price)} 결제</button>
                 <button type="button" className="btn-quiet" onClick={() => { setStage(0); setError(null) }}>이전</button>
                 <span className="chip ml-auto bg-ink-100 text-ink-700">데모 결제</span>
               </div>
