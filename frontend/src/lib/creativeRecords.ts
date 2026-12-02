@@ -10,6 +10,7 @@ import type { OverlayState, PlayPart } from "./videoOverlay";
 import { videoRequestBody, type RegenerateResult, type VideoQcState } from "./videoQcView";
 import type { CreativeVideoSummary } from "./creativeVideo";
 import { boardImagePath } from "./storyboardSvg";
+import { deleteErrorKo } from "./recordDelete";
 import { keyframeRedrawPath, type KeyframePart, type KeyframesState } from "./keyframes";
 
 // 마케팅 › 제작 기록. 이미지 시트를 만들 때마다 남은 기록과 이어 만든 스토리보드를 읽는다.
@@ -34,6 +35,9 @@ export interface CreativeRecordSummary {
   /** 정해진 썸네일 번호와 영상 길이(초, 11/26). 옛 서버는 보내지 않는다 */
   cover_media_id?: string | null;
   video_seconds?: number | null;
+  /** 삭제(숨김)한 기록이면 언제·누가 (12/02). 목록에는 숨기지 않은 것만 오므로 삭제한 기록 목록에서만 있다 */
+  deleted_at?: string | null;
+  deleted_by?: string | null;
 }
 
 /** original_image: 11/26 가상 인물·일러스트가 올린 원본 (읽기 전용, 시트 그림과 따로) */
@@ -102,6 +106,30 @@ async function get<T>(url: string, fallback: string): Promise<T> {
 
 export const listCreativeRecords = (limit = 50) =>
   get<{ items: CreativeRecordSummary[] }>(`${PATH}?limit=${limit}`, "제작 기록을 읽지 못했어요").then((d) => d.items);
+
+/** 삭제(숨김)한 기록만 (최근에 삭제한 것부터) */
+export const listDeletedCreativeRecords = (limit = 100) =>
+  get<{ items: CreativeRecordSummary[] }>(`${PATH}?deleted=1&limit=${limit}`, "삭제한 기록을 읽지 못했어요").then((d) => d.items);
+
+async function post<T>(url: string, fallback: string): Promise<T> {
+  const res = await fetch(`${DASHBOARD_API_URL}${url}`, { method: "POST", headers: { ...dashboardAuth() }, cache: "no-store" });
+  const parsed: unknown = await res.json().catch(() => undefined);
+  if (!res.ok) {
+    const err = (parsed as { error?: { code?: string; message?: string; request_ids?: unknown } } | undefined)?.error;
+    const ids = Array.isArray(err?.request_ids) ? err.request_ids.filter((x): x is string => typeof x === "string") : [];
+    const base = failureError(parsed, res.status, fallback);
+    base.message = deleteErrorKo(res.status, err?.code ?? null, base.message, ids);
+    throw base;
+  }
+  return (parsed as { data: T }).data;
+}
+
+/** 제작 기록 삭제 = 숨김(되돌릴 수 있다). 올린 영상·게시물·파일은 지우지 않는다. 진행 중 의뢰가 쓰면 409 */
+export const hideCreativeRecord = (id: string) =>
+  post<{ record_id: string; deleted: boolean }>(`${PATH}/${encodeURIComponent(id)}/hide`, "기록을 삭제하지 못했어요");
+
+export const unhideCreativeRecord = (id: string) =>
+  post<{ record_id: string; deleted: boolean }>(`${PATH}/${encodeURIComponent(id)}/unhide`, "기록을 되돌리지 못했어요");
 
 export const getCreativeRecord = (id: string) => get<CreativeRecord>(`${PATH}/${encodeURIComponent(id)}`, "제작 기록을 읽지 못했어요");
 

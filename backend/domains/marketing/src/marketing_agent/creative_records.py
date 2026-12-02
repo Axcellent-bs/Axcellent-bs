@@ -157,6 +157,14 @@ class CreativeRecords:
                 self._conn.execute("ALTER TABLE marketing_creative_records ADD COLUMN render TEXT")
             if "brand" not in have:  # 2026-11-23 회사 대표 캐릭터 표시
                 self._conn.execute("ALTER TABLE marketing_creative_records ADD COLUMN brand TEXT")
+            if "deleted_at" not in have:  # 2026-12-02 삭제(숨김) — 기록·파일은 지우지 않는다
+                self._conn.execute(
+                    "ALTER TABLE marketing_creative_records ADD COLUMN deleted_at TEXT"
+                )
+            if "deleted_by" not in have:
+                self._conn.execute(
+                    "ALTER TABLE marketing_creative_records ADD COLUMN deleted_by TEXT"
+                )
             if "script" not in have:  # 2026-11-23 영상 대본(시트 → 대본 → 스토리보드)
                 self._conn.execute("ALTER TABLE marketing_creative_records ADD COLUMN script TEXT")
             company_scope.ensure_tenant_column(
@@ -316,14 +324,56 @@ class CreativeRecords:
                 (item_id, self.company_id),
             )
 
-    def list(self, limit: int = 50) -> list[dict[str, Any]]:
-        """목록은 가볍게: 요약·미리보기·칸 수만."""
+    def list(self, limit: int = 50, include_deleted: bool = False) -> list[dict[str, Any]]:
+        """목록은 가볍게: 요약·미리보기·칸 수만. 기본은 삭제(숨김)한 기록을 뺀다."""
+        where = "" if include_deleted else " AND deleted_at IS NULL"
         with self._lock:
             rows = self._conn.execute(
                 "SELECT * FROM marketing_creative_records WHERE tenant_id = ?"
-                " ORDER BY created_at DESC LIMIT ?",
+                f"{where} ORDER BY created_at DESC LIMIT ?",
                 (self.company_id, max(1, min(limit, KEEP))),
             ).fetchall()
+        return self._summaries(rows)
+
+    def list_deleted(self, limit: int = 50) -> list[dict[str, Any]]:
+        """삭제(숨김)한 기록만, 최근에 삭제한 것부터."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM marketing_creative_records"
+                " WHERE tenant_id = ? AND deleted_at IS NOT NULL"
+                " ORDER BY deleted_at DESC LIMIT ?",
+                (self.company_id, max(1, min(limit, 200))),
+            ).fetchall()
+        return self._summaries(rows)
+
+    def hide(self, record_id: str, who: str | None) -> str:
+        """삭제 = 숨김(되돌릴 수 있다). 파일·영상·게시물은 건드리지 않는다.
+
+        돌려주는 값: "ok" · "not_found" · "brand_character"(대표 캐릭터는 표시를 먼저 뗀다).
+        이미 숨긴 기록은 처음 기록 그대로 "ok". 의뢰가 쓰는지는 부르는 쪽(dashboard-api)이 본다."""
+        if self.get(record_id) is None:
+            return "not_found"
+        if self.is_brand(record_id):
+            return "brand_character"
+        with self._lock, self._conn:
+            self._conn.execute(
+                "UPDATE marketing_creative_records SET deleted_at = ?, deleted_by = ?"
+                " WHERE record_id = ? AND tenant_id = ? AND deleted_at IS NULL",
+                (datetime.now(UTC).isoformat(), who, record_id, self.company_id),
+            )
+        return "ok"
+
+    def unhide(self, record_id: str) -> bool:
+        """삭제(숨김)를 되돌린다. 없거나 숨기지 않은 기록이면 False."""
+        with self._lock, self._conn:
+            cur = self._conn.execute(
+                "UPDATE marketing_creative_records SET deleted_at = NULL, deleted_by = NULL"
+                " WHERE record_id = ? AND tenant_id = ? AND deleted_at IS NOT NULL",
+                (record_id, self.company_id),
+            )
+        return cur.rowcount == 1
+
+    def _summaries(self, rows: list[sqlite3.Row]) -> list[dict[str, Any]]:
         out = []
         for r in rows:
             sheet = json.loads(r["sheet"])
@@ -345,6 +395,8 @@ class CreativeRecords:
                     "script_at": script.get("at") if script else None,
                     "kind": upload_kind(sheet),
                     "references": references_of(sheet),
+                    "deleted_at": r["deleted_at"],
+                    "deleted_by": r["deleted_by"],
                     **_video_preview(r["render"]),
                 }
             )

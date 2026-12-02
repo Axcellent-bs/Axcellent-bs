@@ -148,7 +148,7 @@
     },
     {
       "id": "creative_records_list",
-      "description": "이미지 시트·스토리보드 제작 기록 목록(최근 순, input.limit 1~200, 기본 50). 기록마다 번호(CR-…)·만든 시각·캐릭터 요약·메모·줄거리·작은 미리보기·스토리보드 제목과 칸 수. 올린 원본 이미지는 저장하지 않는다. 상태를 바꾸지 않는다.",
+      "description": "이미지 시트·스토리보드 제작 기록 목록(최근 순, input.limit 1~200, 기본 50). 기록마다 번호(CR-…)·만든 시각·캐릭터 요약·메모·줄거리·작은 미리보기·스토리보드 제목과 칸 수. 올린 원본 이미지는 저장하지 않는다. 기본은 삭제(숨김)한 기록을 뺀다. input.include_deleted=true면 삭제한 기록만(삭제한 순서 최근부터, deleted_at·deleted_by 포함). 상태를 바꾸지 않는다.",
       "input_schema": "shared/contracts/src/ax_contracts/schemas/marketing_creative.py#CreativeRecordsListInput",
       "output_schema": "shared/contracts/src/ax_contracts/schemas/marketing_creative.py#CreativeRecordsListOutput",
       "grade": "read",
@@ -167,6 +167,30 @@
       "allowed_requesters": [
         "dashboard-api",
         "planning"
+      ],
+      "verifier": null,
+      "priority": "recommended"
+    },
+    {
+      "id": "creative_record_hide",
+      "description": "제작 기록(input.record_id: CR-…)을 삭제한다 = 목록에서 숨긴다(되돌릴 수 있다). input.who(dashboard-api가 사람 토큰에서 채움)를 기록에 남긴다. 올린 영상·게시물·파일은 지우지 않는다. 기록의 숨김 칸만 바꾼다(외부 호출·비용 없음). 의뢰가 쓰는 기록인지는 dashboard-api가 먼저 본다. 거절 outcome: not_found·brand_character(대표 캐릭터는 표시를 먼저 뗀다).",
+      "input_schema": "shared/contracts/src/ax_contracts/schemas/marketing_creative.py#CreativeRecordHideInput",
+      "output_schema": "shared/contracts/src/ax_contracts/schemas/marketing_creative.py#CreativeRecordHideOutput",
+      "grade": "read",
+      "allowed_requesters": [
+        "dashboard-api"
+      ],
+      "verifier": null,
+      "priority": "recommended"
+    },
+    {
+      "id": "creative_record_unhide",
+      "description": "삭제(숨김)한 제작 기록(input.record_id)을 되돌린다. 삭제한 기록이 아니면 outcome not_found. 숨김 칸만 바꾼다(외부 호출·비용 없음).",
+      "input_schema": "shared/contracts/src/ax_contracts/schemas/marketing_creative.py#CreativeRecordUnhideInput",
+      "output_schema": "shared/contracts/src/ax_contracts/schemas/marketing_creative.py#CreativeRecordHideOutput",
+      "grade": "read",
+      "allowed_requesters": [
+        "dashboard-api"
       ],
       "verifier": null,
       "priority": "recommended"

@@ -15,7 +15,7 @@ export function StatusChip({ text, tone }: { text: string; tone: Tone }) {
   return <span className={`chip ${TONE[tone]}`}>{text}</span>;
 }
 
-export function DetailHeader({ title, status, meta }: { title: string; status: { text: string; tone: Tone }; meta: string }) {
+export function DetailHeader({ title, status, meta, actions }: { title: string; status: { text: string; tone: Tone }; meta: string; actions?: ReactNode }) {
   // 목록에서 보던 쪽으로 돌아간다(줄 링크가 state.page를 넘긴다). 주소로 바로 들어왔으면 1쪽
   const from = (useLocation().state as { page?: number } | null)?.page ?? 1;
   return (
@@ -26,6 +26,7 @@ export function DetailHeader({ title, status, meta }: { title: string; status: {
         <StatusChip {...status} />
         <span className="text-xs tabular-nums text-ink-500">{meta}</span>
       </div>
+      {actions}
     </header>
   );
 }

@@ -109,6 +109,48 @@ async def incident(context_id: str, authorization: str | None = None) -> dict[st
     return scrub(data)
 
 
+# 제작 기록을 쓰는 중인 의뢰: 끝나지 않은 의뢰(진행 중) + 사람이 봐야 하는 의뢰(needs_human)
+_RECORD_BLOCKING_STATES = ("received", "classified", "running", "waiting", "needs_human")
+
+
+def request_record_ids(row: dict[str, Any]) -> set[str]:
+    """의뢰 한 줄이 가리키는 제작 기록 번호: 대표 캐릭터·등장 캐릭터(cast)·영상 준비 단계 결과."""
+    ids: set[str] = set()
+    brand = row.get("brand_character_record_id")
+    if isinstance(brand, str):
+        ids.add(brand)
+    for member in row.get("cast") or []:
+        if isinstance(member, dict) and isinstance(member.get("record_id"), str):
+            ids.add(member["record_id"])
+    for step in (row.get("steps") or {}).values():
+        ref = step.get("result_ref") if isinstance(step, dict) else None
+        if isinstance(ref, str):
+            ids.add(ref)
+    return ids
+
+
+async def open_requests_using_record(record_id: str, authorization: str | None) -> list[str]:
+    """이 제작 기록을 쓰는, 끝나지 않은 의뢰 번호. 끝난 의뢰는 막지 않는다.
+
+    총괄 `GET /api/requests`(사람 토큰)를 읽는다. 총괄이 안 되면 오류로 돌려준다
+    (모르는 채 삭제를 허용하지 않는다)."""
+    from ax_agent_template import human_auth
+
+    token = human_auth.bearer(authorization)
+    headers = {"Authorization": f"Bearer {token}"} if token else None
+    data = await _get("orchestrator", "/api/requests", headers=headers)
+    if not isinstance(data, list):
+        raise ApiError(502, "UPSTREAM_ERROR", "orchestrator 응답 형식이 다르다")
+    return [
+        str(row.get("request_id"))
+        for row in data
+        if isinstance(row, dict)
+        and row.get("status") in _RECORD_BLOCKING_STATES
+        and not row.get("hidden_at")
+        and record_id in request_record_ids(row)
+    ]
+
+
 DEPLOYMENT_FIELDS = (
     "service",
     "version",

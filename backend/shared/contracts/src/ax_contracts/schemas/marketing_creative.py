@@ -16,11 +16,15 @@ from ax_contracts.schemas.marketing_character import CharacterReference, Charact
 
 CREATIVE_RECORDS_LIST_SKILL = "creative_records_list"
 CREATIVE_RECORD_GET_SKILL = "creative_record_get"
+CREATIVE_RECORD_HIDE_SKILL = "creative_record_hide"
+CREATIVE_RECORD_UNHIDE_SKILL = "creative_record_unhide"
 RECORD_ID_PATTERN = r"^CR-[0-9a-f]{12}$"
 
 
 class CreativeRecordsListInput(AxModel):
     limit: int = Field(default=50, ge=1, le=200)
+    # 12/02 추가: true면 삭제(숨김)한 기록만 준다. 기본 false = 예전처럼 숨기지 않은 기록만
+    include_deleted: bool = False
 
 
 class CreativeRecordSummary(AxModel):
@@ -44,6 +48,9 @@ class CreativeRecordSummary(AxModel):
     # 11/26 목록의 영상 칸 미리보기(추가): 정해진 썸네일 번호와 영상 길이(초). 없으면 None
     cover_media_id: str | None = None
     video_seconds: float | None = None
+    # 12/02 추가: 삭제(숨김)한 기록이면 언제·누가. 숨기지 않았으면 None
+    deleted_at: str | None = None
+    deleted_by: str | None = None
 
 
 class CreativeRecordsListOutput(AxModel):
@@ -52,6 +59,22 @@ class CreativeRecordsListOutput(AxModel):
 
 class CreativeRecordGetInput(AxModel):
     record_id: str = Field(pattern=RECORD_ID_PATTERN)
+
+
+class CreativeRecordHideInput(AxModel):
+    """제작 기록 삭제(= 숨김, 되돌릴 수 있다). 파일·영상·게시물은 지우지 않는다(12/02)."""
+
+    record_id: str = Field(pattern=RECORD_ID_PATTERN)
+    who: str | None = Field(default=None, max_length=80)  # dashboard-api가 사람 토큰에서 채움
+
+
+class CreativeRecordUnhideInput(AxModel):
+    record_id: str = Field(pattern=RECORD_ID_PATTERN)
+
+
+class CreativeRecordHideOutput(AxModel):
+    record_id: str = Field(pattern=RECORD_ID_PATTERN)
+    deleted: bool  # hide면 true, unhide면 false
 
 
 class CreativeRecordGetOutput(AxModel):
