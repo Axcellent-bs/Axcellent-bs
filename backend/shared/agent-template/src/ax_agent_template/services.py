@@ -173,6 +173,8 @@ SERVICES: tuple[Service, ...] = (
             "higgsfield_status",
             "creative_records_list",
             "creative_record_get",
+            "creative_record_hide",
+            "creative_record_unhide",
             "creative_board_redraw",
             "creative_keyframe_redraw",
             "creative_video_request",

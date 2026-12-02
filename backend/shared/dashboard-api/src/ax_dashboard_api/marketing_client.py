@@ -921,6 +921,21 @@ async def creative_records_call(limit: int) -> dict[str, Any]:
     return await _creative_read("creative_records_list", {"limit": limit})
 
 
+async def creative_records_deleted_call(limit: int) -> dict[str, Any]:
+    """삭제(숨김)한 제작 기록 목록(read)."""
+    return await _creative_read("creative_records_list", {"limit": limit, "include_deleted": True})
+
+
+async def creative_record_hide_call(record_id: str, who: str) -> dict[str, Any]:
+    """제작 기록 삭제 = 숨김(마케팅 `creative_record_hide`). 파일·게시물은 지우지 않는다."""
+    return await _creative_read("creative_record_hide", {"record_id": record_id, "who": who})
+
+
+async def creative_record_unhide_call(record_id: str) -> dict[str, Any]:
+    """삭제(숨김)한 제작 기록 되돌리기(마케팅 `creative_record_unhide`)."""
+    return await _creative_read("creative_record_unhide", {"record_id": record_id})
+
+
 async def creative_record_call(record_id: str) -> dict[str, Any]:
     """제작 기록 하나(read)."""
     return await _creative_read("creative_record_get", {"record_id": record_id})
@@ -939,6 +954,7 @@ VIDEO_REFUSALS = {
     "quota_exceeded": (409, "QUOTA_EXCEEDED"),
     # 홍보 사이트 올리기·내리기(11/26)
     "company_not_allowed": (403, "COMPANY_NOT_ALLOWED"),
+    "brand_character": (409, "BRAND_CHARACTER"),  # 제작 기록 삭제: 대표 캐릭터는 표시를 먼저 뗀다
     "title_required": (422, "TITLE_REQUIRED"),
     "feed_not_configured": (409, "FEED_NOT_CONFIGURED"),
     "limit_reached": (409, "PROMO_LIMIT_REACHED"),

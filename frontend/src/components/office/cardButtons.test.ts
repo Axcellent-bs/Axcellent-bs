@@ -21,8 +21,8 @@ test("카드 안 동작 버튼은 모두 btn-card (주 동작 btn-primary · 보
     for (const c of classes) assert.match(c, /\bbtn-card\b/, `${f}: "${c}"`);
     actions += classes.length;
   }
-  // 보고서 열기·PDF로 저장(완료 카드) · 분석 의뢰 넣기·고치기·아니에요 · 기획서 열기·PDF로 저장 · 영상 열기 · 기획 제안 열기 · 진행·멈추기
-  assert.equal(actions, 11);
+  // 보고서 열기·PDF로 저장(완료 카드) · 분석 의뢰 넣기·고치기·아니에요 · 기획서 열기·PDF로 저장 · 영상 열기 · 기획 제안 열기 · 진행·제작안 다시 짜기·멈추기
+  assert.equal(actions, 12);
 });
 
 test("예전 작은 버튼 크기(px-2.5 py-1 text-xs)가 카드에 남지 않는다", () => {

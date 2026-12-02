@@ -1,7 +1,7 @@
 // node --test로 돈다 (npm test). 대화방 의뢰 진행 카드: 번호 찾기(총괄 문장만) · 단계 칩·버튼 · 같은 의뢰 알림 줄 숨김 · 보고서·제안 잇기 · 토큰 없으면 카드 없음.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { attachRequestCards, closingOfRequest, directItemId, infraOfRequest, madeVideo, noticeIdOf, perfStep, placeRequestCards, planCard, planLookupDue, proposalOfRequest, requestActionError, reportIdOfRequest, requestIdOf, resultStep, showRequestCard, stepRows } from "./requestCards.ts";
+import { attachRequestCards, closingOfRequest, directItemId, infraOfRequest, madeVideo, noticeIdOf, perfStep, placeRequestCards, planCard, planLookupDue, proposalOfRequest, requestActionError, reportIdOfRequest, requestIdOf, resultStep, showRequestCard, stepRows, composeRedoNote, isRedoing, previousProposals, previousRefsOf, redoCountLine, redoCountOf, redoError, redoLimited, requestIdOfContext, trendRedo } from "./requestCards.ts";
 import { progressKeepPolling } from "./chatCards.ts";
 import type { StepStatus, WorkRequestRow } from "./workRequests.ts";
 
@@ -281,4 +281,73 @@ test("롤백 상태 단계(11/26, 읽기 전용): 총괄이 센 열린 사건 �
   assert.equal(infraOfRequest(row("completed", "rollback")), null);
   // 다른 부서가 같은 skill 이름을 쓴다고 읽지 않는다
   assert.equal(infraOfRequest({ plan: [{ ...plan[0], dept: "data" }], steps: { run: { status: "completed", result_ref: "open:1" } as never } }), null);
+});
+
+// ---- 다시 만들기·다시 짜기 (redo)
+
+test("redo 횟수·다시 짜는 중·이전 제안 목록", () => {
+  assert.equal(redoCountOf({ status: "completed" }), 0);
+  assert.equal(redoCountLine({ status: "completed" }), null);
+  assert.equal(redoCountLine({ status: "completed", redo_count: 2 }), "제작안 다시 짠 횟수 2/3");
+  assert.equal(redoLimited({ status: "completed", redo_count: 2 }), false);
+  assert.equal(redoLimited({ status: "completed", redo_count: 3 }), true);
+  assert.equal(isRedoing({ status: "running", redo_count: 1 }), true);
+  assert.equal(isRedoing({ status: "pending", redo_count: 1 }), true);
+  assert.equal(isRedoing({ status: "completed", redo_count: 1 }), false);
+  assert.equal(isRedoing({ status: "running" }), false);
+  assert.deepEqual(previousRefsOf({ status: "completed", previous_refs: ["PROP-1", "", "PROP-2"] }), ["PROP-1", "PROP-2"]);
+  assert.deepEqual(previousProposals(["PROP-1"], RID), [{ id: "PROP-1", label: "1번째 제작안", path: `/planning/proposals/PROP-1?request=${RID}` }]);
+});
+
+test("composeRedoNote: 칩 문장을 앞에, 글을 뒤에, 비면 null, 500자까지", () => {
+  assert.equal(composeRedoNote([], "  "), null);
+  assert.equal(composeRedoNote(["톤·분위기", "끝 문구"], ""), "톤·분위기, 끝 문구");
+  assert.equal(composeRedoNote(["톤·분위기"], " 더 밝게 "), "톤·분위기. 더 밝게");
+  assert.equal(composeRedoNote([], "가".repeat(900))?.length, 500);
+});
+
+test("requestIdOfContext: ctx_wr_ 만", () => {
+  assert.equal(requestIdOfContext(`ctx_${RID}`), RID);
+  assert.equal(requestIdOfContext("ctx_other"), null);
+  assert.equal(requestIdOfContext(null), null);
+});
+
+test("trendRedo: trend 끝남 + (사람 확인 대기 또는 영상 초안 준비 전)만", () => {
+  const plan = [
+    { step_id: "trend", dept: "data", skill: "trend_report_create", label: "보고서", grade: null, after: [] },
+    { step_id: "plan", dept: "planning", skill: "receive_insight", label: "제작안", grade: null, after: ["trend"] },
+    { step_id: "confirm", dept: null, skill: "human_check", label: "사람 확인", grade: null, after: ["plan"] },
+    { step_id: "prepare", dept: "marketing", skill: "prepare_video_draft_from_plan", label: "영상 초안 준비", grade: null, after: ["confirm"] },
+  ] as unknown as WorkRequestRow["plan"];
+  const st = (status: string) => ({ status }) as never;
+  const mk = (trend: string, confirm: string, prepare?: string): Pick<WorkRequestRow, "plan" | "steps"> => {
+    const steps: WorkRequestRow["steps"] = { trend: st(trend), plan: st("completed"), confirm: st(confirm) };
+    if (prepare) steps.prepare = st(prepare);
+    return { plan, steps };
+  };
+  assert.deepEqual(trendRedo(mk("completed", "waiting_human")), { stepId: "trend", ok: true });
+  assert.equal(trendRedo(mk("completed", "completed", "running")).ok, false);
+  assert.equal(trendRedo(mk("completed", "pending", "pending")).ok, true);
+  assert.equal(trendRedo(mk("running", "waiting_human")).ok, false);
+});
+
+test("redoError: 결과 코드별 문구, 403은 서버 막음", () => {
+  const e = (status: number, code = "", message = "") => Object.assign(new Error(message), { status, code });
+  assert.match(redoError(e(409, "busy")).text, /다른 단계가 돌고/);
+  assert.match(redoError(e(422, "limit")).text, /3번 다 썼어요/);
+  assert.match(redoError(e(422, "not_redoable")).text, /다시 만들 수 없는/);
+  assert.match(redoError(e(409, "", "stopped")).text, /멈춘 의뢰/);
+  assert.match(redoError(e(404, "missing")).text, /찾지 못했어요/);
+  assert.match(redoError(e(403)).text, /403/);
+  // 총괄이 실제로 돌려주는 모양: 코드 없이 상태 + 문장 (main.py redo_request_step)
+  assert.match(redoError(e(422, "", "이 단계는 다시 만들기를 3번까지 했어요")).text, /3번 다 썼어요/);
+  assert.match(redoError(e(422, "", "끝난 보고서·제작안만, 영상 초안 준비 전에만 다시 만들 수 있어요")).text, /다시 만들 수 없는/);
+  assert.match(redoError(e(409, "", "삭제한 의뢰는 다시 돌릴 수 없어요. 의뢰문 수정으로 새로 접수해 주세요")).text, /멈춘 의뢰/);
+  assert.match(redoError(e(409, "", "지금 진행 중이거나 기다리는 단계가 있어 다시 만들 수 없음")).text, /다른 단계가 돌고/);
+});
+
+test("stepRows: redo 칸 (다시 짜는 중)", () => {
+  const plan = [{ step_id: "plan", dept: "planning", skill: "receive_insight", label: "제작안", grade: null, after: [] }] as unknown as WorkRequestRow["plan"];
+  const r = stepRows({ plan, steps: { plan: { status: "running", redo_count: 1, previous_refs: ["PROP-9"] } as never } });
+  assert.deepEqual(r[0].redo, { count: 1, redoing: true, previous: ["PROP-9"] });
 });

@@ -32,7 +32,9 @@ import { refreshWorkRequests, useWorkRequests } from "@/components/office/useWor
 import { RequestActions } from "@/components/office/RequestActions";
 import { StepRetry } from "@/components/office/StepRetry";
 import { canRetryStep } from "@/lib/requestRetry";
-import { stepNoteText } from "@/lib/requestCards";
+import { REDO_REDOING_LABEL, planRedoStep, previousProposals, redoCountLine, redoLimited, stepNoteText } from "@/lib/requestCards";
+import { RedoPanel, useRedoStep } from "@/components/RedoPanel";
+import { REDO_PLAN_CHIPS, REDO_PLAN_LIMIT_KO, REDO_PLAN_MESSAGE } from "@/lib/redoCopy";
 import { InlinePlan, useExpand } from "@/components/office/InlineDoc";
 import { CheckLog, RequestRules } from "@/components/planning/PlanChecks";
 import type { VideoPlanView } from "@/lib/videoPlan";
@@ -358,6 +360,10 @@ export function RequestProgressCard({ requestId }: { requestId: string }) {
   const [askFull, setAskFull] = useState(false);
   const chosen = useChosenCharacter(row ? brandIdOf(row) : null);
   const castNames = useCharacterNames(!!row && (((row as { cast?: unknown[] | null }).cast?.length ?? 0) >= 2));
+  // 제작안 다시 짜기: 열린 상자가 있는 단계 · 호출 · 실패 알림
+  const [redoOpen, setRedoOpen] = useState<string | null>(null);
+  const planStep = row ? planRedoStep(row) : null;
+  const redo = useRedoStep(row?.request_id ?? null, planStep?.stepId ?? "plan", () => setRedoOpen(null));
   if (!showRequestCard(hasToken, requestId) || !row) return null;
   // 삭제한 의뢰: 카드 대신 회색 한 줄 (되돌리면 카드 전체가 다시 보인다)
   const hiddenLine = hiddenRequestLine(row, requestTitle(row, tasks), hasToken);
@@ -487,6 +493,8 @@ export function RequestProgressCard({ requestId }: { requestId: string }) {
                       <span className={`border border-current px-2 py-px text-[12.5px] font-bold ${dept.cls}`}>{dept.label}</span>
                       <b className="text-base font-bold">{s.label}</b>
                       <span className={`text-[13px] font-bold ${TONE_CLASS[numTone].text}`}>{state.text}</span>
+                      {isInsight && redoCountLine(row.steps[s.stepId]) && <span className="chip bg-ink-100 text-[12.5px] tabular-nums text-ink-700">{redoCountLine(row.steps[s.stepId])}</span>}
+                      {s.redo.redoing && <span className="chip bg-amber-50 text-[12.5px] font-bold text-amber-800">{REDO_REDOING_LABEL}</span>}
                       {isInsight && proposal && (
                         <span className="text-[12.5px] tabular-nums text-ink-500" title={found?.spec ? `${proposal} · ${found.spec}` : proposal}>{plan?.chip ?? planId(proposal)}</span>
                       )}
@@ -521,6 +529,16 @@ export function RequestProgressCard({ requestId }: { requestId: string }) {
                         {castKo && <p className="break-words text-[14px] text-emerald-800">✓ 등장 캐릭터: {castKo}</p>}
                       </div>
                     )}
+                    {isInsight && s.redo.previous.length > 0 && (
+                      <details className="text-[13px] text-ink-700">
+                        <summary className="cursor-pointer select-none text-ink-500">이전 제작안 {s.redo.previous.length}개</summary>
+                        <ul className="mt-1 space-y-0.5">
+                          {previousProposals(s.redo.previous, row.request_id).map((p) => (
+                            <li key={p.id}><button type="button" className="underline hover:text-ink-900" onClick={() => navigate(p.path)}>{p.label} · {planId(p.id)}</button></li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
                     {isInsight && proposal && !plan && (
                       <button type="button" className="btn-primary btn-card" onClick={() => navigate(planDocPath({ id: proposal, request: row.request_id }))}>기획 제안 열기</button>
                     )}
@@ -539,8 +557,20 @@ export function RequestProgressCard({ requestId }: { requestId: string }) {
                     {s.decide && !decided.has(s.stepId) && (
                       <span className="req-now flex flex-wrap gap-2 pt-0.5">
                         <button type="button" className="btn-primary btn-card" disabled={deciding !== null} onClick={() => decide(s.stepId, true)}>{s.decide.approve}</button>
+                        {s.skill === "human_check" && planStep && !s.notice && (
+                          <button type="button" className="btn-ghost btn-card" disabled={deciding !== null || redo.busy || redoLimited(planStep.step)} onClick={() => setRedoOpen(redoOpen === s.stepId ? null : s.stepId)}>제작안 다시 짜기</button>
+                        )}
                         <button type="button" className="btn-ghost btn-card" disabled={deciding !== null} onClick={() => decide(s.stepId, false)}>{s.decide.stop}</button>
                       </span>
+                    )}
+                    {s.decide && !decided.has(s.stepId) && s.skill === "human_check" && planStep && (
+                      <>
+                        {redoLimited(planStep.step) && <p className="text-[13px] text-amber-800">{REDO_PLAN_LIMIT_KO}</p>}
+                        {redoOpen === s.stepId && !redoLimited(planStep.step) && (
+                          <RedoPanel message={REDO_PLAN_MESSAGE} chips={REDO_PLAN_CHIPS} confirmLabel="다시 짜기" busy={redo.busy}
+                            onSubmit={(note) => void redo.submit(note)} onCancel={() => setRedoOpen(null)} />
+                        )}
+                      </>
                     )}
                     {s.decide && failed[s.stepId] && <p role="alert" className="text-[13.5px] text-red-700">{failed[s.stepId]}</p>}
                     {/* 11/27 실패·취소·막힌 단계: 이 단계부터 다시 (실패 이유는 위 회색 줄 s.muted) */}
@@ -567,6 +597,7 @@ export function RequestProgressCard({ requestId }: { requestId: string }) {
           {spot === "bottom" && creative}
         </>
       )}
+      {redo.toast.node}
     </section>
   );
 }

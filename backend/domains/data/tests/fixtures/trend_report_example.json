@@ -224,5 +224,7 @@
   "humor_situations": [],
   "format_signals": [],
   "recommended_formats": [],
-  "recommended_cards": []
+  "recommended_cards": [],
+  "revise_note": null,
+  "replaces": null
 }

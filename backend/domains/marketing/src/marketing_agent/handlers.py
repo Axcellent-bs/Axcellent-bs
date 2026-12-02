@@ -66,8 +66,11 @@ from ax_contracts.schemas.marketing_creative import (
     CreativeRecordAttachOutput,
     CreativeRecordGetInput,
     CreativeRecordGetOutput,
+    CreativeRecordHideInput,
+    CreativeRecordHideOutput,
     CreativeRecordsListInput,
     CreativeRecordsListOutput,
+    CreativeRecordUnhideInput,
     CreativeThumbnailSelectInput,
     CreativeThumbnailSelectOutput,
     CreativeThumbnailsOutput,
@@ -995,13 +998,62 @@ async def creative_records_list(request: AgentRequest) -> AgentResult:
     data = _parse(request, CreativeRecordsListInput)
     if isinstance(data, AgentResult):
         return data
-    items = _creative.store().list(data.limit)
+    store = _creative.store()
+    items = store.list_deleted(data.limit) if data.include_deleted else store.list(data.limit)
     out = CreativeRecordsListOutput.model_validate({"items": items})
     return _result(
         request,
         TaskStatus.COMPLETED,
         output=out.model_dump(mode="json"),
         evidence=_evidence(["creative_records"], f"제작 기록 {len(items)}건", []),
+    )
+
+
+async def creative_record_hide(request: AgentRequest) -> AgentResult:
+    """제작 기록 삭제 = 숨김(되돌릴 수 있다). 기록 관리라 외부로 나가는 일·비용이 없다.
+
+    올린 영상·게시물·파일은 지우지 않는다. 대표 캐릭터는 표시를 먼저 떼야 한다.
+    의뢰가 쓰는 기록인지는 dashboard-api가 보내기 전에 본다."""
+    data = _parse(request, CreativeRecordHideInput)
+    if isinstance(data, AgentResult):
+        return data
+    code = _creative.store().hide(data.record_id, data.who)
+    if code == "not_found":
+        return _result(
+            request, TaskStatus.FAILED, outcome="not_found", output={"message": "기록이 없다"}
+        )
+    if code == "brand_character":
+        return _result(
+            request,
+            TaskStatus.FAILED,
+            outcome="brand_character",
+            output={"message": "대표 캐릭터는 표시를 먼저 떼야 삭제돼요"},
+        )
+    return _result(
+        request,
+        TaskStatus.COMPLETED,
+        output=CreativeRecordHideOutput(record_id=data.record_id, deleted=True).model_dump(),
+        evidence=_evidence([request.skill], f"제작 기록 {data.record_id} 삭제(숨김)", []),
+    )
+
+
+async def creative_record_unhide(request: AgentRequest) -> AgentResult:
+    """삭제(숨김)한 제작 기록을 되돌린다."""
+    data = _parse(request, CreativeRecordUnhideInput)
+    if isinstance(data, AgentResult):
+        return data
+    if not _creative.store().unhide(data.record_id):
+        return _result(
+            request,
+            TaskStatus.FAILED,
+            outcome="not_found",
+            output={"message": "삭제한 기록이 아니다"},
+        )
+    return _result(
+        request,
+        TaskStatus.COMPLETED,
+        output=CreativeRecordHideOutput(record_id=data.record_id, deleted=False).model_dump(),
+        evidence=_evidence([request.skill], f"제작 기록 {data.record_id} 되돌림", []),
     )
 
 
@@ -2976,6 +3028,8 @@ HANDLERS = {
     "creative_script_save": creative_script_save,
     "higgsfield_status": higgsfield_status,
     "creative_records_list": creative_records_list,
+    "creative_record_hide": creative_record_hide,
+    "creative_record_unhide": creative_record_unhide,
     "creative_record_get": creative_record_get,
     "creative_board_redraw": creative_board_redraw,
     "creative_keyframe_redraw": creative_keyframe_redraw,

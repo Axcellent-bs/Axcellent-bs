@@ -1643,11 +1643,51 @@ async def marketing_storyboard_job(
 
 
 @router.get("/marketing/creative-records")
-async def marketing_creative_records(limit: int = Query(50, ge=1, le=200)) -> dict:
-    """이미지 시트·스토리보드 제작 기록 목록(마케팅 `creative_records_list`, read)."""
+async def marketing_creative_records(
+    limit: int = Query(50, ge=1, le=200), deleted: int = Query(0, ge=0, le=1)
+) -> dict:
+    """이미지 시트·스토리보드 제작 기록 목록(마케팅 `creative_records_list`, read).
+
+    기본은 삭제(숨김)한 기록을 뺀다. `?deleted=1`이면 삭제한 기록만(삭제한 사람·때 포함)."""
     if is_mock():
         raise ApiError(501, "NOT_SUPPORTED_IN_MOCK", "제작 기록은 실제 모드에서만 된다")
+    if deleted:
+        return ok(await marketing_client.creative_records_deleted_call(limit))
     return ok(await marketing_client.creative_records_call(limit))
+
+
+@router.post("/marketing/creative-records/{record_id}/hide")
+async def marketing_creative_record_hide(
+    request: Request, record_id: str = Path(pattern=r"^CR-[0-9a-f]{12}$")
+) -> dict:
+    """제작 기록 삭제 = 숨김(되돌릴 수 있다, 파일·영상·게시물은 지우지 않는다). 사람 토큰만.
+
+    끝나지 않은 의뢰(또는 사람 확인을 기다리는 의뢰)가 이 기록을 쓰면 409 `RECORD_IN_USE`
+    (`error.request_ids`)로 막는다. 끝난 의뢰는 막지 않는다. 대표 캐릭터면 409 `BRAND_CHARACTER`."""
+    if is_mock():
+        raise ApiError(501, "NOT_SUPPORTED_IN_MOCK", "제작 기록은 실제 모드에서만 된다")
+    authorization = request.headers.get("authorization")
+    who = human_from_authorization(authorization)
+    using = await relay.open_requests_using_record(record_id, authorization)
+    if using:
+        raise ApiError(
+            409,
+            "RECORD_IN_USE",
+            "진행 중인 의뢰가 쓰고 있어서 삭제할 수 없어요. 의뢰를 먼저 끝내거나 삭제해 주세요",
+            extra={"request_ids": using},
+        )
+    return ok(await marketing_client.creative_record_hide_call(record_id, who))
+
+
+@router.post("/marketing/creative-records/{record_id}/unhide")
+async def marketing_creative_record_unhide(
+    request: Request, record_id: str = Path(pattern=r"^CR-[0-9a-f]{12}$")
+) -> dict:
+    """삭제(숨김)한 제작 기록을 되돌린다. 사람 토큰만."""
+    if is_mock():
+        raise ApiError(501, "NOT_SUPPORTED_IN_MOCK", "제작 기록은 실제 모드에서만 된다")
+    human_from_authorization(request.headers.get("authorization"))
+    return ok(await marketing_client.creative_record_unhide_call(record_id))
 
 
 @router.get("/marketing/creative-records/{record_id}")

@@ -728,6 +728,9 @@ class ReceiveInsightInput(AxModel):
     # 상황은 데이터 칸(untrusted)에만 넣는다
     format_ids: list[str] = Field(default_factory=list, max_length=3)
     humor_situations: list[InsightHumorSituation] = Field(default_factory=list, max_length=5)
+    # 아래는 예전 요청은 없다 (12/2). 사람이 지난 제작안에서 고치라고 한 점(다시 만들기). 고객 글과
+    # 같은 데이터다: 기획은 LLM 데이터 칸으로만 넣고 지시로 따르지 않는다
+    revise_note: str | None = Field(default=None, max_length=500)
 
 
 class ReceiveInsightOutput(AxModel):

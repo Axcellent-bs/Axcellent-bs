@@ -250,7 +250,7 @@ export function TrendRequest() {
               {error && <Problem state={error} what="분석 의뢰" />}
             </div>
             <TrendReportView key={id} id={id} onRebuild={(b) => { setForm(formFromBrief(b)); setError(null); setEditing(true); }}
-              autoPrint={printId === id} onPrinted={() => setPrintId(null)} />
+              onRedone={open} autoPrint={printId === id} onPrinted={() => setPrintId(null)} />
           </>
         ) : (
           <RequestFormCard form={form} setForm={setForm} busy={busy} error={error} editing={editing} onCancel={() => setEditing(false)} openDirect={filled}

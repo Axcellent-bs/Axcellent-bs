@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useAuthedMedia } from "@/lib/authedMedia";
-import { RECORD_ID, assetUrl, listCreativeRecords, thumbSrc, type CreativeRecordSummary } from "@/lib/creativeRecords";
+import { RECORD_ID, assetUrl, listCreativeRecords, listDeletedCreativeRecords, thumbSrc, unhideCreativeRecord, type CreativeRecordSummary } from "@/lib/creativeRecords";
 import { thumbUrl } from "@/lib/creativeThumbnails";
 import { listRequestVideos, requestVideoCoverUrl } from "@/lib/requestVideos";
 import { durationKo, requestFilterOf, type RequestVideo } from "@/lib/requestVideoView";
@@ -9,6 +9,9 @@ import { groupByDay, madePicture, mergeWorks, pageCount, pageHref, pageItems, pa
 import { RecordDetail, RequestDetail } from "./RecordDetail";
 import { promoChip, usePromoSite, type PromoStatus } from "@/lib/promoSite";
 import { StatusChip } from "./RecordSteps";
+import { RecordMenu, useBrandIds } from "./RecordDelete";
+import { canDeleteRow } from "@/lib/recordDelete";
+import { shortDateTime } from "@/lib/format";
 
 // 마케팅 › 제작 기록 (/marketing/records). 목록 하나(2026-11-26, 탭 세 개를 없앴다):
 // - 작업 한 건이 한 줄이다. 열은 만드는 순서(이미지 시트 → 대본·스토리보드 → 영상)로 고정하고, 없는 단계는 점선 빈칸
@@ -76,7 +79,7 @@ function VideoSlotCell({ work }: { work: Work }) {
   );
 }
 
-function Row({ work, page, promo }: { work: Work; page: number; promo: PromoStatus | null }) {
+function Row({ work, page, promo, isBrand, onChanged }: { work: Work; page: number; promo: PromoStatus | null; isBrand: boolean; onChanged: () => void }) {
   const facts = work.record;
   const when = new Date(work.at);
   const promoted = promoChip(promo, [work.recordId, ...work.videos.map((v) => v.post_draft_id)]);
@@ -98,6 +101,9 @@ function Row({ work, page, promo }: { work: Work; page: number; promo: PromoStat
         <BoardSlot record={work.record} />
         <VideoSlotCell work={work} />
       </Link>
+      {canDeleteRow(work) && work.recordId && (
+        <RecordMenu recordId={work.recordId} title={workTitle(work)} href={workHref(work)} page={page} isBrand={isBrand} onChanged={onChanged} />
+      )}
     </li>
   );
 }
@@ -120,24 +126,57 @@ function Pages({ page, count, onPick }: { page: number; count: number; onPick: (
 
 const message = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
+/** [삭제한 기록 n] 펼침: 삭제한 사람·때 + [되돌리기] */
+function DeletedRecords({ items, onRestored }: { items: CreativeRecordSummary[]; onRestored: () => void }) {
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const restore = (id: string) => {
+    setBusyId(id);
+    setError(null);
+    unhideCreativeRecord(id).then(onRestored, (e: unknown) => setError(message(e, "기록을 되돌리지 못했어요"))).finally(() => setBusyId(null));
+  };
+  return (
+    <section className="card p-4" aria-label="삭제한 기록">
+      {items.length === 0 ? <p className="text-sm text-ink-500">삭제한 기록이 없어요.</p> : (
+        <ul className="divide-y divide-ink-100">
+          {items.map((r) => (
+            <li key={r.record_id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+              <span className="min-w-0 flex-1 truncate text-ink-700" title={r.record_id}>{r.summary_ko || r.record_id}</span>
+              <span className="text-xs text-ink-500">{r.deleted_by ?? "누군지 모름"} · {r.deleted_at ? shortDateTime(r.deleted_at) : ""}</span>
+              <button type="button" className="btn-ghost px-2.5 py-1 text-xs" disabled={busyId === r.record_id} onClick={() => restore(r.record_id)}>되돌리기</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {error && <p role="alert" className="mt-2 text-xs text-red-700">{error}</p>}
+    </section>
+  );
+}
+
 function WorkList() {
   // 두 목록을 따로 읽는다: 한쪽이 막혀도 다른 쪽은 보여 준다
   const [records, setRecords] = useState<CreativeRecordSummary[] | null>(null);
   const [videos, setVideos] = useState<RequestVideo[] | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
+  const [deleted, setDeleted] = useState<CreativeRecordSummary[]>([]);
+  const [showDeleted, setShowDeleted] = useState(false);
+  const brand = useBrandIds();
+  const fail = useCallback((text: string) => setErrors((prev) => [...prev.filter((p) => p !== text), text]), []);
+  const loadDeleted = useCallback(() => listDeletedCreativeRecords(100).then(setDeleted, (e: unknown) => fail(message(e, "삭제한 기록을 읽지 못했어요"))), [fail]);
+  const loadRecords = useCallback(() => listCreativeRecords(100).then(setRecords, (e: unknown) => {
+    fail(message(e, "제작 기록을 읽지 못했어요"));
+    setRecords([]);
+  }), [fail]);
   useEffect(() => {
     let live = true;
-    const fail = (text: string) => { if (live) setErrors((prev) => [...prev.filter((p) => p !== text), text]); };
-    listCreativeRecords(100).then((items) => live && setRecords(items), (e: unknown) => {
-      fail(message(e, "제작 기록을 읽지 못했어요"));
-      if (live) setRecords([]);
-    });
+    void loadRecords();
+    void loadDeleted();
     listRequestVideos(null, 100).then((items) => live && setVideos(items), (e: unknown) => {
-      fail(message(e, "의뢰로 만든 영상을 읽지 못했어요"));
-      if (live) setVideos([]);
+      if (live) { fail(message(e, "의뢰로 만든 영상을 읽지 못했어요")); setVideos([]); }
     });
     return () => { live = false; };
-  }, []);
+  }, [loadRecords, loadDeleted, fail]);
+  const changed = () => { void loadRecords(); void loadDeleted(); void brand.reload(); };
 
   const works = records && videos ? mergeWorks(records, videos) : null;
   // 읽을 때 서버가 승인 대기를 다시 확인한다. 못 읽으면 칩과 개수를 보이지 않는다
@@ -155,8 +194,11 @@ function WorkList() {
           <p className="mt-1 text-sm text-ink-500">이미지 시트부터 완성 영상까지 작업 한 건씩 보여 줘요. 올리기는 늘 사람 승인이고, 기록은 최근 200건까지 남아요.</p>
         </div>
         {promo?.available && <span className="ml-auto text-xs text-ink-500">홍보 사이트 {promo.used}/{promo.limit}개</span>}
-        <Link to="/marketing/sns" className={`btn-ghost text-xs ${promo?.available ? "" : "ml-auto"}`}>새로 만들기 ›</Link>
+        <button type="button" className={`btn-quiet text-xs ${promo?.available ? "" : "ml-auto"}`} aria-expanded={showDeleted} onClick={() => setShowDeleted((v) => !v)}>삭제한 기록 {deleted.length}</button>
+        <Link to="/marketing/sns" className="btn-ghost text-xs">새로 만들기 ›</Link>
       </header>
+      {brand.error && <p className="text-sm text-accent" role="alert">{brand.error}</p>}
+      {showDeleted && <DeletedRecords items={deleted} onRestored={changed} />}
       {errors.map((e) => <p key={e} className="text-sm text-accent" role="alert">{e}</p>)}
       <section className="card overflow-hidden" aria-label="제작 기록 목록">
         {works === null ? <p className="p-6 text-sm text-ink-500">불러오는 중…</p>
@@ -173,7 +215,7 @@ function WorkList() {
                   <div key={group.day}>
                     <h2 className="bg-surface px-3 py-2 text-xs font-semibold text-ink-700 sm:px-4">{group.day}</h2>
                     <ul className="divide-y divide-ink-100" aria-label={`${group.day} 작업`}>
-                      {group.works.map((w) => <Row key={w.key} work={w} page={page} promo={promo} />)}
+                      {group.works.map((w) => <Row key={w.key} work={w} page={page} promo={promo} isBrand={!!w.recordId && brand.ids.has(w.recordId)} onChanged={changed} />)}
                     </ul>
                   </div>
                 ))}

@@ -151,6 +151,12 @@ RESET_STEP: dict[str, Any] = {
 RETRY_MAX = 3
 RETRY_NOTE = "사람이 이 단계부터 다시 시도"
 # 다시 시도할 수 있는 단계: 실패 · 영상 거절/기한 지남(취소) · 앞 단계 결과가 없어 막힘
+REDO_STEPS = ("trend", "plan")  # 12/2 끝난 뒤에도 사람이 다시 만들게 할 수 있는 단계(보고서·제작안)
+REDO_MAX = RETRY_MAX
+REDO_GUARD = "prepare"  # 이 단계가 시작되면 더는 다시 만들 수 없다 (영상 초안 준비)
+REDO_HOLD = "confirm"  # 사람 확인 대기는 다시 만들기가 닫는다 (바쁨으로 보지 않는다)
+REDO_NOTE = "사람이 이 단계를 다시 만들게 함"
+REDO_NOTE_LOG = 60
 RETRY_REJECTED = ("video_rejected",)
 RETRY_SKIPPED = ("no_insight", "no_carry")
 
@@ -168,7 +174,9 @@ def retryable(step: dict[str, Any]) -> bool:
 def step_key(rid: str, skill: str, step_id: str, row: dict[str, Any]) -> str:
     """부서에 보내는 멱등 키. 다시 시도한 단계면 `:retryN` (같은 키면 예전 결과·결정이 돌아온다)."""
     n = int(((row.get("steps") or {}).get(step_id) or {}).get("retry_count") or 0)
-    return f"{rid}:{skill}:{step_id}" + (f":retry{n}" if n else "")
+    redo = int(((row.get("steps") or {}).get(step_id) or {}).get("redo_count") or 0)
+    key = f"{rid}:{skill}:{step_id}" + (f":retry{n}" if n else "")
+    return key + (f":redo{redo}" if redo else "")
 
 
 def downstream(plan: list[dict[str, Any]], step_id: str) -> list[str]:
@@ -482,6 +490,13 @@ class RequestRunner:
         for key in [*(spec.get("row_input") or []), *(spec.get("pass_row") or [])]:
             if row.get(key):
                 payload = {**payload, key: row[key]}
+        # 12/2 다시 만들기: 보고서는 새로 만들고(rebuild), 사람이 고치라고 한 점은 데이터로만 넘긴다
+        again = row["steps"][step_id]
+        if step_id in REDO_STEPS and int(again.get("redo_count") or 0):
+            if step_id == "trend":
+                payload = {**payload, "rebuild": True}
+            if again.get("redo_note"):
+                payload = {**payload, "revise_note": again["redo_note"]}
         # 11/26 캐릭터를 바꿔 다시 준비하면 예전 의뢰 기록 번호를 같이 넘긴다(마케팅이 멈춤 표시)
         replaced = row.get(REPLACED_RECORD_KEY)
         if request_tasks.BRAND_CHARACTER_KEY in (spec.get("row_input") or []) and replaced:
@@ -1270,6 +1285,72 @@ class RequestRunner:
         line = f"사람이 {number}단계를 다시 시도 ({who}, {count}/{RETRY_MAX})"
         self._requests.note(request_id, line)
         self._requests.set_status(request_id, "running", "실패한 단계부터 다시 시킨다")
+        self.start(request_id)
+        return "ok"
+
+    def redo_step(
+        self, request_id: str, step_id: str, note: str | None = None, by: str | None = None
+    ) -> str:
+        """사람이 끝난 보고서·제작안을 고쳐서 다시 만들게 한다 (12/2).
+
+        돌려주는 값: ok · missing · not_redoable · busy · stopped · limit.
+        `trend`·`plan`이 끝났고 영상 초안 준비가 아직 시작 전일 때만. 그 단계와 뒤 단계(사람 확인
+        포함)를 되돌린다. 제작안을 다시 만들면 근거를 넘기는 `insight`도 같이 되돌려 다시 읽는다
+        (이미 쓴 값은 지워져 있다). 앞 단계(캐릭터·보고서)는 그대로. 지난 결과 번호는
+        `previous_refs`에 쌓고, 고칠 점은 부서 입력 `revise_note`(데이터)로만 간다.
+        """
+        row = self._requests.get(request_id)
+        if row is None or step_id not in (row.get("steps") or {}):
+            return "missing"
+        if row.get("stopped_at"):
+            return "stopped"
+        steps = row["steps"]
+        step = steps[step_id]
+        guard = steps.get(REDO_GUARD)
+        if (
+            step_id not in REDO_STEPS
+            or step.get("status") != "completed"
+            or guard is None
+            or guard.get("status") != "pending"
+        ):
+            return "not_redoable"
+        busy = request_id in self._running or any(
+            s["status"] in ("running", "held", "waiting_async")
+            or (s["status"] == "waiting_human" and sid != REDO_HOLD)
+            for sid, s in steps.items()
+        )
+        if busy:
+            return "busy"
+        count = int(step.get("redo_count") or 0) + 1
+        if count > REDO_MAX:
+            return "limit"
+        who = by or "사람"
+        text = " ".join((note or "").split())[:500] or None
+        previous = list(step.get("previous_refs") or [])
+        old = step.get("result_ref") or (self._requests.get_carry(request_id, step_id) or {}).get(
+            "proposal_id"
+        )
+        if old and old not in previous:
+            previous.append(old)
+        chain = downstream(row["plan"], step_id)
+        if step_id == "plan":  # 기획 입력(인사이트)은 쓰고 지워졌으니 보고서에서 다시 읽는다
+            chain = downstream(row["plan"], "insight")
+        for sid in chain:
+            self._update(request_id, sid, **RESET_STEP, note=REDO_NOTE if sid == step_id else "")
+            self._requests.set_carry(request_id, sid, None)
+        self._update(
+            request_id,
+            step_id,
+            redo_count=count,
+            redo_note=text,
+            previous_refs=previous,
+        )
+        number = next(i for i, s in enumerate(row["plan"], 1) if s["step_id"] == step_id)
+        line = f"사람이 {number}단계를 다시 만들게 함 ({who}, {count}/{REDO_MAX})"
+        if text:
+            line += f": {text[:REDO_NOTE_LOG]}"
+        self._requests.note(request_id, line)
+        self._requests.set_status(request_id, "running", "고칠 점을 반영해 다시 만든다")
         self.start(request_id)
         return "ok"
 

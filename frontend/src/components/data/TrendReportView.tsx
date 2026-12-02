@@ -21,12 +21,17 @@ import { DeliveryBadge, HandoffButton, ReportInsightCard, usePlanningRecord } fr
 import { deliveryOf, handoffChip, proposalFor, reportInsightId } from "@/lib/handoffView";
 import { kindLabel, thumbSrc } from "@/lib/igRadarGrid";
 import { planDocPath } from "@/lib/planDoc";
+import { RedoPanel, useRedoStep } from "@/components/RedoPanel";
+import { useToast } from "@/components/office/useToast";
+import { useWorkRequests } from "@/components/office/useWorkRequests";
+import { REDO_REPORT_CHIPS, REDO_REPORT_MESSAGE } from "@/lib/redoCopy";
+import { requestIdOfContext, trendRedo } from "@/lib/requestCards";
 import { sectionState, type SectionState } from "@/lib/segmentView";
 import {
   BEAT_LABEL, CALLER_LABEL, EVIDENCE, HASHTAG_HIDDEN_NOTE, MATERIAL_LABEL, MATERIALS_NOTE, REPORT_POLL_MS, REPORT_STATUS, SECTION_EVIDENCE, SECTION_STATUS,
   aiPickMode, beatEvidence, beatWidths, competitorChip, competitorSummary, countedSections, evidenceDomId, evidenceExpanded, evidenceListClass, hashtagMeta,
   headerRows, keepPolling, keyEvidence, limitGroups, printHeaderLine, recommendationItems, reportLabel, sectionNotes, SECTION_TITLE, shareText, showThemeSection,
-  sortBeats, sortCompetitors, themeRowView, traitLines, type ChipTone, type EvidenceKind, type ReportPart,
+  buildInput, formFromBrief, reportHash, sortBeats, sortCompetitors, themeRowView, traitLines, type ChipTone, type EvidenceKind, type ReportPart,
 } from "@/lib/trendReportView";
 import {
   briefLine, defaultOpenSections, isOpen, keyNumbers, searchTable, sectionOfEvidence, sectionSummary, type FoldKey,
@@ -604,8 +609,36 @@ async function printReport() {
 }
 
 /** readOnly(11/26 대화방 카드 안 펼쳐 보기): 머리 버튼(의뢰 고치기·PDF·기획에 보내기)과 맨 아래 다음 단계 카드를 두지 않는다 */
-export function TrendReportBody({ report, onRebuild, readOnly = false }: { report: TrendReport; onRebuild?: (brief: TrendReportBrief) => void; readOnly?: boolean }) {
+export function TrendReportBody({ report, onRebuild, readOnly = false, onRedone }: {
+  report: TrendReport; onRebuild?: (brief: TrendReportBrief) => void; readOnly?: boolean;
+  /** 의뢰 밖(직접 만든) 보고서를 같은 의뢰로 새로 만들었을 때 새 보고서 번호 */
+  onRedone?: (reportId: string) => void;
+}) {
   const navigate = useNavigate();
+  // 다시 만들기: 의뢰(wr_…, context ctx_wr_…)에 속한 보고서는 총괄 redo로(뒤 단계가 새 보고서를 따라간다), 아니면 데이터에 직접(rebuild + revise_note)
+  const requestId = requestIdOfContext(report.context_id);
+  const { hasToken, rows } = useWorkRequests(!!requestId);
+  const reqRow = requestId ? rows?.find((r) => r.request_id === requestId) ?? null : null;
+  const trend = reqRow ? trendRedo(reqRow) : null;
+  const canRedo = requestId ? hasToken && !!trend?.ok : !readOnly && !keepPolling(report.status);
+  const [redoOpen, setRedoOpen] = useState(false);
+  const redoToast = useToast();
+  const redoReq = useRedoStep(requestId, trend?.stepId ?? "trend", () => { setRedoOpen(false); redoToast.show("보고서를 다시 만들고 있어요. 새 보고서는 끝나면 의뢰 카드에 나와요", { ms: 6000 }); });
+  const [directBusy, setDirectBusy] = useState(false);
+  const redoSubmit = (note: string | null) => {
+    if (requestId) { void redoReq.submit(note); return; }
+    setDirectBusy(true);
+    dataAi.trendReportCreate({ ...buildInput(formFromBrief(report.brief), true), revise_note: note })
+      .then((r) => {
+        setRedoOpen(false);
+        if (onRedone) onRedone(r.output.report_id);
+        else navigate(`/data/trend${reportHash(r.output.report_id)}`);
+      })
+      .catch((e: unknown) => redoToast.show(`보고서를 다시 만들지 못했어요${e instanceof Error && e.message ? ` · ${e.message}` : ""}`, { ms: 7000 }))
+      .finally(() => setDirectBusy(false));
+  };
+  const redoBusy = requestId ? redoReq.busy : directBusy;
+  const redoButton = canRedo && <button type="button" className="btn-ghost" disabled={redoBusy} onClick={() => setRedoOpen((o) => !o)}>다시 만들기</button>;
   const st = REPORT_STATUS[report.status];
   const sec = report.sections;
   const groups = limitGroups(report);
@@ -641,14 +674,23 @@ export function TrendReportBody({ report, onRebuild, readOnly = false }: { repor
           <h2 className="text-lg font-bold text-ink-900">트렌드 분석 보고서{report.brief.product ? ` · ${report.brief.product}` : ""}</h2>
           <StatusChip label={st.label} t={st.tone} />
           <span className="chip bg-ink-100 text-xs font-semibold tabular-nums text-ink-700">{reportLabel(report.report_id)}</span>
+          {readOnly && redoButton && <span className="ml-auto flex flex-wrap gap-2 print-hide">{redoButton}</span>}
           {!readOnly && <span className="ml-auto flex flex-wrap gap-2 print-hide">
-            {onRebuild &&<button type="button" className="btn-quiet" onClick={() => onRebuild(report.brief)}>의뢰 고쳐서 다시 만들기</button>}
+            {redoButton}
+            {onRebuild &&<button type="button" className="btn-quiet" onClick={() => onRebuild(report.brief)}>의뢰 고치기</button>}
             <button type="button" className="btn-ghost" onClick={() => void printReport()}>PDF로 저장</button>
             {finished && planPath && <button type="button" className="btn-primary" onClick={() => navigate(planPath)}>기획서 보기</button>}
             {finished && !planPath && (delivery.sent || sent) && <DeliveryBadge chip={delivery} />}
             {finished && !planPath && <HandoffButton reportId={report.report_id} already={delivery.sent || !!sent} onSent={setSent} className="btn-ghost" />}
           </span>}
         </div>
+        {redoOpen && canRedo && (
+          <div className="print-hide">
+            <RedoPanel message={REDO_REPORT_MESSAGE} chips={REDO_REPORT_CHIPS} confirmLabel="다시 만들기" busy={redoBusy}
+              onSubmit={redoSubmit} onCancel={() => setRedoOpen(false)} />
+          </div>
+        )}
+        {redoToast.node}{redoReq.toast.node}
         <p className="text-xs text-ink-500">
           {when(report.created_at)} 의뢰 · {CALLER_LABEL[report.caller] ?? report.caller}{report.finished_at && ` · ${when(report.finished_at)} 끝남`}
         </p>
@@ -717,8 +759,8 @@ export function TrendReportBody({ report, onRebuild, readOnly = false }: { repor
 
 /** 보고서 id로 읽어 그린다. 서버에 skill이 아직 없으면(403) "준비 중".
  *  autoPrint: 대화 완료 카드의 "PDF로 저장"으로 열었으면 보고서를 그린 뒤 한 번 인쇄하고 onPrinted */
-export function TrendReportView({ id, onRebuild, autoPrint = false, onPrinted }: {
-  id: string; onRebuild?: (brief: TrendReportBrief) => void; autoPrint?: boolean; onPrinted?: () => void;
+export function TrendReportView({ id, onRebuild, autoPrint = false, onPrinted, onRedone }: {
+  id: string; onRebuild?: (brief: TrendReportBrief) => void; autoPrint?: boolean; onPrinted?: () => void; onRedone?: (reportId: string) => void;
 }) {
   const { load, reload } = useReport(id);
   const ready = load.kind === "ok";
@@ -741,5 +783,5 @@ export function TrendReportView({ id, onRebuild, autoPrint = false, onPrinted }:
       </div>
     );
   }
-  return <TrendReportBody report={load.report} onRebuild={onRebuild} />;
+  return <TrendReportBody report={load.report} onRebuild={onRebuild} onRedone={onRedone} />;
 }

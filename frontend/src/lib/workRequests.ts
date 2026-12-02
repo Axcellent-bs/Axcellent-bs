@@ -37,6 +37,10 @@ export interface WorkRequestStep {
   finished_at: string | null;
   /** 11/27 사람이 이 단계부터 다시 시도한 횟수 (옛 기록엔 없음, 상한 3) */
   retry_count?: number | null;
+  /** 사람이 이 단계를 다시 만든(짠) 횟수 (옛 기록엔 없음, 상한 3) */
+  redo_count?: number | null;
+  /** 다시 만들기 전 결과 번호(보고서 id·제안 번호), 오래된 것부터 */
+  previous_refs?: string[] | null;
 }
 
 export interface WorkRequestRow {

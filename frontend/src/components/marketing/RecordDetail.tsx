@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Navigate } from "react-router";
+import { Navigate, useNavigate } from "react-router";
 import { shortDateTime } from "@/lib/format";
 import { redrawBoardImage, thumbSrc, type CreativeRecord } from "@/lib/creativeRecords";
 import { boardBehindScript, boardMissing, nearestCount } from "@/lib/creativeScript";
@@ -11,6 +11,7 @@ import { listRequestVideos } from "@/lib/requestVideos";
 import { VIDEO_NOT_FOUND_KO, canUploadToYoutube, durationKo, type RequestVideo } from "@/lib/requestVideoView";
 import { RECORDS_PATH, defaultSteps, hasPublishState, linkedRecordId, renderStatuses, workStatus, workTitle, type StepNo } from "@/lib/recordWorks";
 import { DetailHeader, Fold, Step } from "./RecordSteps";
+import { DeleteRecordButton } from "./RecordDelete";
 import { BoardPicture, CastPictures, FinalVideoArea, Keyframes, MotionArea, RecordPublish, RecordThumbnails, SheetPicture, VideoArea, useRecordRender, type RecordRender } from "./RenderPanel";
 import { castLeadRole } from "@/lib/sheetState";
 import { RequestVideoCard, RequestVideoPublish } from "./RequestVideoParts";
@@ -176,6 +177,7 @@ function VideoStep({ ctx, videos, showRecordThumbnails, onVideos }: { ctx: Recor
 
 export function RecordDetail({ recordId }: { recordId: string }) {
   const ctx = useRecordRender(recordId);
+  const navigate = useNavigate();
   const { rec, error, render } = ctx;
   const mine = useVideos(null, (v) => linkedRecordId(v) === recordId);
   const promo = usePromoSite();
@@ -210,7 +212,8 @@ export function RecordDetail({ recordId }: { recordId: string }) {
   const recordPromo = (recordVideo && recordPublish) || isHolding(promoItem(promo.status, recordId));
   return (
     <div className="space-y-4">
-      <DetailHeader title={title} status={status} meta={`${shortDateTime(rec.created_at)} · ${recordId}`} />
+      <DetailHeader title={title} status={status} meta={`${shortDateTime(rec.created_at)} · ${recordId}`}
+        actions={<DeleteRecordButton recordId={recordId} title={title} onDeleted={() => navigate(RECORDS_PATH)} />} />
       {error && <p className="text-xs text-accent" role="alert">{error}</p>}
       {mine.error && <p className="text-xs text-accent" role="alert">{mine.error}</p>}
       <Step no={1} title="이미지 시트" done open={steps.isOpen(1)} onToggle={() => steps.toggle(1)}
