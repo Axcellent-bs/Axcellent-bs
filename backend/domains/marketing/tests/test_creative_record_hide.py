@@ -103,6 +103,7 @@ def test_deleted_records_are_not_trimmed(
     for i in range(4):
         mem_store.add_sheet({"summary_ko": str(i)}, None, None)
     assert [i["record_id"] for i in mem_store.list_deleted()] == [first]
+    assert len(mem_store.list()) == 2  # 보이는 기록은 KEEP개만 남는다
 
 
 def test_skills_hide_unhide_and_list(mem_store: cr.CreativeRecords) -> None:

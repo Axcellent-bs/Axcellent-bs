@@ -195,11 +195,13 @@ class CreativeRecords:
                     self.company_id,
                 ),
             )
-            self._conn.execute(  # 대표 캐릭터로 표시한 기록은 지우지 않는다
+            # 대표 캐릭터 기록·삭제(숨김)한 기록은 지우지 않는다(숨김은 되돌릴 수 있어야 한다).
+            # 남길 KEEP개는 보이는 기록 중 최근 것
+            self._conn.execute(
                 "DELETE FROM marketing_creative_records WHERE tenant_id = ? AND brand IS NULL"
-                " AND record_id NOT IN ("
+                " AND deleted_at IS NULL AND record_id NOT IN ("
                 " SELECT record_id FROM marketing_creative_records WHERE tenant_id = ?"
-                " ORDER BY created_at DESC LIMIT ?)",
+                " AND deleted_at IS NULL ORDER BY created_at DESC LIMIT ?)",
                 (self.company_id, self.company_id, KEEP),
             )
         return record_id
