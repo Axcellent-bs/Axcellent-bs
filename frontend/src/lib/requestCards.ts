@@ -108,6 +108,8 @@ export interface StepRow {
   muted: string | null;
   /** 버튼 위 안내 한 줄 (재시작으로 멈춘 단계) */
   notice?: string;
+  /** 다시 만들기(redo) 상태: 횟수 · 다시 짜는 중 · 이전 결과 번호 (한 번도 안 했으면 count 0) */
+  redo: { count: number; redoing: boolean; previous: string[] };
 }
 
 export const RESTART_CHIP = { label: "재시작으로 멈춤", tone: "bg-amber-50 text-amber-800" };
@@ -144,8 +146,91 @@ export function stepRows(r: Pick<WorkRequestRow, "plan" | "steps">): StepRow[] {
       // 11/24 회사 캐릭터 답 대기: 버튼은 카드 맨 위 질문 상자에만 있다 (승인·거절 아님)
       chip: restart ? RESTART_CHIP : s && isCharacterWait(s) ? CHARACTER_WAIT_CHIP : STEP_STATUS[status], dot: DOT[status], decide, muted,
       ...(restart ? { notice: RESTART_NOTICE } : {}),
+      redo: { count: redoCountOf(s), redoing: isRedoing(s), previous: previousRefsOf(s) },
     };
   });
+}
+
+// ---- 다시 만들기·다시 짜기 (redo)
+
+export const REDO_MAX = 3;
+/** 서버 상한은 500자, 화면 칸은 300자 (칩 문장이 앞에 붙는다) */
+export const REDO_NOTE_MAX = 500;
+export const REDO_TEXT_MAX = 300;
+export const REDO_REDOING_LABEL = "다시 짜는 중";
+
+type RedoStep = Pick<WorkRequestStep, "status"> & { redo_count?: number | null; previous_refs?: string[] | null };
+
+export const redoCountOf = (s: RedoStep | null | undefined): number => Math.max(0, Number(s?.redo_count ?? 0) || 0);
+export const redoLimited = (s: RedoStep | null | undefined): boolean => redoCountOf(s) >= REDO_MAX;
+/** "제작안 다시 짠 횟수 1/3" (한 번도 안 했으면 null) */
+export const redoCountLine = (s: RedoStep | null | undefined, what = "제작안 다시 짠 횟수"): string | null => {
+  const n = redoCountOf(s);
+  return n > 0 ? `${what} ${n}/${REDO_MAX}` : null;
+};
+/** 다시 하는 중: 한 번 이상 다시 했고 아직 끝나지 않은 단계 (특별한 상태값은 없다) */
+export const isRedoing = (s: RedoStep | null | undefined): boolean =>
+  !!s && redoCountOf(s) > 0 && (s.status === "pending" || s.status === "running" || s.status === "waiting_async");
+export const previousRefsOf = (s: RedoStep | null | undefined): string[] => (s?.previous_refs ?? []).filter((x) => typeof x === "string" && x.length > 0);
+
+/** 이전 제작안 목록: 제안 번호 → 기획서 열기 주소 (오래된 것부터 그대로) */
+export function previousProposals(refs: readonly string[], request?: string | null): { id: string; label: string; path: string }[] {
+  return refs.map((id, i) => ({ id, label: `${i + 1}번째 제작안`, path: planDocPath({ id, request }) }));
+}
+
+/** 칩 문장을 앞에 붙이고 뒤에 적은 글을 잇는다. 둘 다 비면 null. 서버 상한(500자)까지만 */
+export function composeRedoNote(chips: readonly string[], text: string): string | null {
+  const head = chips.map((c) => c.trim()).filter(Boolean).join(", ");
+  const note = [head, text.trim()].filter(Boolean).join(". ").slice(0, REDO_NOTE_MAX);
+  return note || null;
+}
+
+/** 의뢰 번호 ← 공통 로그 context (ctx_wr_…). 의뢰 밖(직접 만든) 보고서는 null */
+export function requestIdOfContext(contextId: string | null | undefined): string | null {
+  const m = new RegExp(`^ctx_(${ID})$`).exec(contextId ?? "");
+  return m ? m[1] : null;
+}
+
+/** 이 의뢰에서 보고서를 다시 만들 수 있나: trend 단계가 끝났고, 사람 확인을 기다리거나 영상 초안 준비가 아직 시작 전 */
+export function trendRedo(r: Pick<WorkRequestRow, "plan" | "steps">): { stepId: string; ok: boolean } {
+  const t = r.plan.find((p) => p.skill === "trend_report_create");
+  const stepId = t?.step_id ?? "trend";
+  if (!t || r.steps[t.step_id]?.status !== "completed") return { stepId, ok: false };
+  const confirm = r.plan.find((p) => p.skill === "human_check");
+  if (confirm && r.steps[confirm.step_id]?.status === "waiting_human") return { stepId, ok: true };
+  const prep = r.plan.find((p) => p.skill === "prepare_video_draft_from_plan");
+  const st = prep ? r.steps[prep.step_id]?.status ?? "pending" : null;
+  return { stepId, ok: st === "pending" };
+}
+
+/** 제작안(plan) 단계: 다시 짜기 버튼이 붙을 단계와 그 상태 */
+export function planRedoStep(r: Pick<WorkRequestRow, "plan" | "steps">): { stepId: string; step: WorkRequestStep | undefined } | null {
+  const p = r.plan.find((x) => x.skill === "receive_insight");
+  return p ? { stepId: p.step_id, step: r.steps[p.step_id] } : null;
+}
+
+const NOT_REDOABLE = { text: "지금은 다시 만들 수 없는 단계예요. 영상 초안 준비가 시작됐거나 아직 끝나지 않았어요", reload: true };
+const LIMIT = { text: `이 단계는 다시 만들기를 ${REDO_MAX}번 다 썼어요`, reload: true };
+const BUSY = { text: "지금 다른 단계가 돌고 있어요. 끝난 뒤에 다시 눌러 주세요", reload: true };
+
+/** 다시 만들기 실패 → 한 줄 (결과 코드: busy · limit · not_redoable · stopped · missing, 403은 서버 막음) */
+export function redoError(e: unknown): { text: string; reload: boolean } {
+  const status = typeof (e as { status?: unknown } | null)?.status === "number" ? (e as { status: number }).status : null;
+  const code = String((e as { code?: unknown } | null)?.code ?? "");
+  const message = e instanceof Error ? e.message : "";
+  const has = (w: string) => code === w || message.includes(w);
+  if (status === 403) return requestActionError(e);
+  if (has("not_redoable")) return NOT_REDOABLE;
+  if (has("limit")) return LIMIT;
+  if (has("busy")) return BUSY;
+  if (has("stopped")) return { text: "멈춘 의뢰라 다시 만들 수 없어요", reload: true };
+  if (has("missing")) return { text: "의뢰나 단계를 찾지 못했어요", reload: false };
+  // 총괄 redo는 코드 없이 상태+문장으로 답한다(main.py redo_request_step):
+  // 422 = 횟수 다 씀("3번까지") 또는 다시 만들 수 없음, 409 = 삭제한 의뢰("삭제한 의뢰") 또는 진행 중
+  if (status === 422) return /3번까지/.test(message) ? LIMIT : NOT_REDOABLE;
+  if (status === 409) return /삭제한 의뢰/.test(message) ? { text: "멈춘 의뢰라 다시 만들 수 없어요", reload: true } : BUSY;
+  if (status === 404) return { text: "의뢰나 단계를 찾지 못했어요", reload: false };
+  return requestActionError(e);
 }
 
 // ---- 보고서·기획 제안 잇기

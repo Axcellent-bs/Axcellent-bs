@@ -1919,6 +1919,8 @@ export interface TrendReportInput {
   context_id?: string | null;
   /** true면 같은 의뢰 저장본이 있어도 새로 만든다 */
   rebuild?: boolean;
+  /** 다시 만들 때 사람이 적은 "어디가 안 맞았나요" (최대 500자) */
+  revise_note?: string | null;
   /** 이번 의뢰의 목표 (v2, 옛 저장본에는 없음) */
   goal?: string | null;
   /** 데이터분석 1:1 대화에서 의뢰 카드로 넣었으면 그 대화 id (기본 null) */

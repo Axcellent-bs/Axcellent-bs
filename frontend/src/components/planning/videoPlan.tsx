@@ -13,7 +13,9 @@ import { castLineKo, characterLine, formatChip, versionChip, sceneKeyframeLine, 
 import { goalBlock } from '@/lib/videoGoal'
 import { sceneRole, sceneShares } from '@/lib/videoStoryboard'
 import { orchestrator } from '@/lib/orchestrator'
-import { proposalOfRequest, requestActionError, stepRows } from '@/lib/requestCards'
+import { planRedoStep, proposalOfRequest, redoCountLine, redoLimited, requestActionError, stepRows } from '@/lib/requestCards'
+import { RedoPanel, useRedoStep } from '@/components/RedoPanel'
+import { REDO_PLAN_CHIPS, REDO_PLAN_LIMIT_KO, REDO_PLAN_MESSAGE } from '@/lib/redoCopy'
 import type { WorkRequestRow } from '@/lib/workRequests'
 
 /** 접는 칸 (시안의 "제목 · 회색 설명 ›" 줄). 인쇄 때는 펼친다 */
@@ -140,6 +142,12 @@ export function RequestDecideBar({ request, proposal }: { request: string | null
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [redoOpen, setRedoOpen] = useState(false)
+  const planStep = row ? planRedoStep(row) : null
+  const redo = useRedoStep(request, planStep?.stepId ?? 'plan', () => {
+    setRedoOpen(false)
+    setDone('제작안을 다시 짜고 있어요. 새 제작안은 대화방 의뢰 카드에서 보여요.')
+  })
   useEffect(() => {
     if (!request) return
     let live = true
@@ -165,9 +173,19 @@ export function RequestDecideBar({ request, proposal }: { request: string | null
         <>
           <span className="sb-decide-text">확인 후 버튼을 눌러 주세요. 진행하면 다음 단계로 넘어가요.{error && <span role="alert" className="sb-decide-err"> {error}</span>}</span>
           <button type="button" className="btn-primary" disabled={busy} onClick={() => decide(true)}>{step?.decide?.approve}</button>
+          {planStep && !step?.notice && (
+            <button type="button" className="btn-ghost" disabled={busy || redo.busy || redoLimited(planStep.step)} onClick={() => setRedoOpen((o) => !o)}>제작안 다시 짜기</button>
+          )}
           <button type="button" className="btn-ghost" disabled={busy} onClick={() => decide(false)}>{step?.decide?.stop}</button>
+          {planStep && redoCountLine(planStep.step) && <span className="chip bg-ink-100 text-xs tabular-nums text-ink-700">{redoCountLine(planStep.step)}</span>}
+          {planStep && redoLimited(planStep.step) && <span className="text-xs text-amber-800">{REDO_PLAN_LIMIT_KO}</span>}
+          {redoOpen && planStep && !redoLimited(planStep.step) && (
+            <RedoPanel message={REDO_PLAN_MESSAGE} chips={REDO_PLAN_CHIPS} confirmLabel="다시 짜기" busy={redo.busy}
+              onSubmit={(note) => void redo.submit(note)} onCancel={() => setRedoOpen(false)} />
+          )}
         </>
       )}
+      {redo.toast.node}
     </div>
   )
 }
