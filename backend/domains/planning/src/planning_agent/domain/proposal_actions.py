@@ -403,6 +403,8 @@ class ProposalMixin:
             same is not None and _follow_of(self.state, same, inp) is None
         ):  # 재전송: LLM을 다시 부르지 않는다
             out = {"outcome": "duplicate", "proposal_id": same.id}
+            if video_for and inp.revise_note:  # 12/2 고칠 점: 같은 제안에 제작안만 다시
+                return await self._rewrite_video(same.id, inp.revise_note, out)
             if video_for and same.video_plan is not None:
                 out["video_plan"] = same.video_plan.model_dump(mode="json")
             elif video_for:  # 11/27 의뢰 단계 다시 시도: 제안은 있는데 제작안을 못 썼으면
@@ -461,6 +463,7 @@ class ProposalMixin:
                 # 11/27 등장 캐릭터(사람이 의뢰 화면에서 고른 것, 첫 번째 = 주인공)
                 cast=list(inp.cast) if len(inp.cast) >= 2 else [],
                 request_text=inp.request_text if requester == "orchestrator" else None,
+                revise_note=inp.revise_note if requester == "orchestrator" else None,
                 format_ids=list(inp.format_ids),
                 humor_situations=[HumorSituation(text_ko=s.text_ko, format_id=s.format_id)
                                   for s in inp.humor_situations],
@@ -520,6 +523,23 @@ class ProposalMixin:
         await self._apply(keep)
         out = {**res.output, "video_plan": video.model_dump(mode="json")}
         return ActionResult(changed=res.changed, outcome=res.outcome, output=out)
+
+    async def _rewrite_video(self: Any, pid: str, note: str, out: dict[str, Any]) -> ActionResult:
+        """12/2 사람이 고치라고 한 점(데이터)을 담아 같은 제안의 제작안을 다시 쓴다.
+
+        제안은 새로 만들지 않는다(같은 인사이트). 제작안은 새 글로 바꾼다(1판부터, 사람 확인 전)."""
+        note = " ".join(note.split())[:500]
+
+        async def mark(s: State) -> ActionResult:
+            q = _find(s, pid)
+            if q is not None:
+                q.revise_note = note
+                q.video_plan = None
+            return ActionResult(changed=False, outcome="duplicate", output=out)
+
+        await self._apply(mark)
+        dup = ActionResult(changed=False, outcome="duplicate", output=out)
+        return await self._video_for_relay(dup)
 
     async def revise_video_plan(
         self: Any, requester: str, inp: ReviseVideoPlanInput

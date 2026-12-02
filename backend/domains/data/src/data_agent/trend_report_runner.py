@@ -163,9 +163,13 @@ class TrendReportService:
                                       eta_seconds=eta)  # fmt: skip
         report_id = "tr_" + uuid.uuid4().hex[:16]
         ctx = request.context_id or context_id
+        # 12/2 다시 만들기: 사람이 고치라고 한 점(데이터로만)과, 이 보고서가 대신하는 지난 보고서
+        note = " ".join((request.revise_note or "").split())[:500] or None
+        replaces = self.store.same(digest, day) if request.rebuild else None
         report = TrendReport(report_id=report_id, status="queued", created_at=now,
                              caller=request.caller, context_id=ctx,
-                             brief=tb.input_brief(request))  # fmt: skip
+                             brief=tb.input_brief(request), revise_note=note,
+                             replaces=replaces)  # fmt: skip
         self.store.create(report_id, digest, day, request.model_dump(mode="json"), request.caller,
                           ctx, report.model_dump(mode="json"), now,
                           chat_thread_id=request.chat_thread_id)  # fmt: skip

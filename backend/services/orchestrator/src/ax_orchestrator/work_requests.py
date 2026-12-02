@@ -68,6 +68,11 @@ def _blank_step() -> dict[str, Any]:
         "started_at": None,
         "finished_at": None,
         "retry_count": 0,  # 11/27 사람이 이 단계부터 다시 시도한 횟수 (상한 3, 멱등 키 :retryN)
+        # 12/2 사람이 끝난 단계를 다시 만들게 한 횟수(상한 3, 멱등 키 :redoN)·고칠 점 메모·
+        # 지난 결과 번호들(지우지 않고 쌓는다)
+        "redo_count": 0,
+        "redo_note": None,
+        "previous_refs": [],
     }
 
 

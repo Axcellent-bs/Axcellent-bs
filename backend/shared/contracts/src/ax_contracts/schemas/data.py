@@ -4585,6 +4585,8 @@ class TrendReportInput(AxModel):
     theme_mode: ThemeMode | None = None
     # 11/26 추가: 주제를 넓힌 검색어 (대화 카드가 의뢰문에서 뽑은 것을 그대로 넘긴다. 최대 6)
     related_terms: list[str] | None = Field(default=None, max_length=6)
+    # 12/2 추가: 사람이 지난 보고서에서 고치라고 한 점(다시 만들기). untrusted 데이터로만 쓴다
+    revise_note: str | None = Field(default=None, max_length=500)
 
 
 class TrendReportCreated(AxModel):
@@ -4951,6 +4953,10 @@ class TrendReport(AxModel):
     format_signals: list[TrendFormatSignal] = Field(default_factory=list)
     recommended_formats: list[str] = Field(default_factory=list)  # 카드 id (점수 순)
     recommended_cards: list[TrendFormatCard] = Field(default_factory=list)  # 위 id의 카드 내용
+    # 12/2 추가: 사람이 지난 보고서에서 고치라고 한 점(다시 만들기, untrusted)과
+    # 이 보고서가 대신하는 지난 보고서 번호. 다시 만든 보고서만 값이 있다
+    revise_note: str | None = Field(default=None, max_length=500)
+    replaces: str | None = Field(default=None, max_length=80)
 
 
 class TrendReportListItem(AxModel):
